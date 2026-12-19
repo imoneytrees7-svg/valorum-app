@@ -1,17 +1,31 @@
 import {validateNewPassword} from './passwordPolicy';
 // The only persisted financial state is an AES-GCM envelope. Keys stay in memory.
 export type Profile={user_id:string;email:string;username:string|null;role:string;enabled:boolean;registration_source:string;access_type:string};
-export type VaultState={profile:Profile;entries:import('../offline/store').Entry[];history:import('../offline/store').History[];initialized?:boolean;legacyImported?:boolean};
+// E2EE (D-009, T-0011 rodada 2): marcas locais que o servidor não consegue alterar, guardadas
+// dentro do cofre (cifrado pela senha). keyring: cópia do keyring da conta que este aparelho
+// já abriu (contém o `check`, a impressão da DEK). recoveryUnconfirmed: o código de recuperação
+// ainda não foi confirmado. migrationDone: este aparelho já concluiu a migração e não aceita
+// mais texto claro. seen: por `tipo/mês`, a maior revisão cifrada já vista (recusa texto claro
+// e versões mais antigas desse mês).
+export type E2eeLocal={keyring?:import('../crypto/keyring').Keyring;recoveryUnconfirmed?:boolean;migrationDone?:boolean;seen?:Record<string,number>};
+export type VaultState={profile:Profile;entries:import('../offline/store').Entry[];history:import('../offline/store').History[];initialized?:boolean;legacyImported?:boolean;e2ee?:E2eeLocal};
 type Envelope={salt:Uint8Array;iv:Uint8Array;data:ArrayBuffer;pending?:Envelope};
 export class VaultPasswordMismatch extends Error {}
 const pendingMessage="Há uma troca de senha pendente. Entre com internet usando a senha nova; se ela não funcionar, use a anterior. Seus dados foram preservados.";
-// dataKey: chave de dados da E2EE (D-009). Só em memória, nunca persistida no cofre.
-let context:{id:string;key:CryptoKey;profile:Profile;dataKey?:CryptoKey}|null=null;
+// dataKey: chave de dados da E2EE (D-009). Só em memória, NÃO extraível, nunca persistida no cofre.
+// legacyAllowed: estado da migração lido da conta (cifrado com a DEK) na abertura e no início de cada sincronização.
+let context:{id:string;key:CryptoKey;profile:Profile;dataKey?:CryptoKey;legacyAllowed?:boolean}|null=null;
 const encoder=new TextEncoder();
 export const account=()=>{if(!context)throw Error('Entre na sua conta.');return context.profile;};
 /** Chave de dados da sincronização cifrada, ou undefined se ainda não foi aberta (ex.: acesso offline). */
 export const dataKey=()=>context?.dataKey;
-export function attachDataKey(key:CryptoKey,userId:string){if(!context)throw Error('Entre na sua conta.');if(context.profile.user_id!==userId)throw Error('A chave de criptografia pertence a outro cadastro.');context={...context,dataKey:key};}
+/** Janela de migração aberta segundo o estado da conta (a marca local é conferida à parte). */
+export const legacyAllowed=()=>!!context?.legacyAllowed;
+export function setLegacyAllowed(value:boolean){if(context)context={...context,legacyAllowed:value};}
+export function attachDataKey(key:CryptoKey,userId:string,legacy=false){if(!context)throw Error('Entre na sua conta.');if(context.profile.user_id!==userId)throw Error('A chave de criptografia pertence a outro cadastro.');if(key.extractable)throw Error('A chave de dados precisa ser não extraível em memória.');context={...context,dataKey:key,legacyAllowed:legacy};}
+/** Marcas locais da E2EE (dentro do cofre cifrado). */
+export async function e2eeLocal():Promise<E2eeLocal>{return (await readVault()).e2ee??{};}
+export async function updateE2eeLocal(fn:(current:E2eeLocal)=>E2eeLocal){await mutateVault(s=>{s.e2ee=fn({...(s.e2ee??{})});});}
 async function database(){return new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('valorum-vaults-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('vaults');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function envelope(id:string):Promise<Envelope|undefined>{const db=await database();return new Promise((resolve,reject)=>{const t=db.transaction('vaults');const r=t.objectStore('vaults').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);t.oncomplete=()=>db.close();});}
 async function persist(id:string,e:Envelope){const db=await database();return new Promise<void>((resolve,reject)=>{const t=db.transaction('vaults','readwrite');t.objectStore('vaults').put(e,id);t.oncomplete=()=>{db.close();resolve();};t.onerror=()=>{db.close();reject(t.error);};});}

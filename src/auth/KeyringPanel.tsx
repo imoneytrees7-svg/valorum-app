@@ -21,6 +21,34 @@ export function RecoveryCodeNotice({code,onDone}:{code:string;onDone:()=>void}){
  <button type="submit" disabled={!ok}>Guardei o código, continuar</button></form></section>;
 }
 
+/** I3: o código de recuperação desta conta nunca foi confirmado neste aparelho. Oferece gerar um novo. */
+export function RecoveryUnconfirmedPrompt({onGenerate,onLater}:{onGenerate:()=>Promise<void>;onLater:()=>void}){
+ const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const generate=async()=>{setBusy(true);setMessage('');try{await onGenerate();}catch(error){setMessage(error instanceof Error?error.message:'Não foi possível gerar o código.');}finally{setBusy(false);}};
+ return <section aria-labelledby="recovery-unconfirmed-title"><h2 id="recovery-unconfirmed-title">Seu código de recuperação não foi confirmado</h2>
+ <p>A criação da chave de criptografia foi interrompida antes de você confirmar que guardou o código de recuperação. Sem esse código, esquecer a senha significa perder os dados da nuvem.</p>
+ <p><strong>Recomendado:</strong> gere um código novo agora. O código anterior deixa de valer.</p>
+ <button type="button" disabled={busy} onClick={()=>void generate()}>{busy?'Aguarde…':'Gerar novo código de recuperação'}</button>
+ {message&&<p role="alert" className="access-message">{message}</p>}
+ <p>{warning}</p>
+ <button type="button" disabled={busy} onClick={onLater}>Lembrar no próximo acesso</button></section>;
+}
+
+/** C2: a chave da conta sumiu ou é outra. Nada foi alterado; a pessoa decide, com confirmação. */
+export function KeyringRestorePrompt({reason,onRestore,onAdopt,onSkip}:{reason:'missing'|'mismatch';onRestore:(recoveryCode?:string)=>Promise<void>;onAdopt:()=>Promise<void>;onSkip:()=>void}){
+ const [confirmed,setConfirmed]=useState(false),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const run=async(fn:()=>Promise<void>)=>{setBusy(true);setMessage('');try{await fn();}catch(error){setMessage(error instanceof Error?error.message:'Não foi possível concluir.');}finally{setBusy(false);}};
+ return <section aria-labelledby="keyring-restore-title"><h2 id="keyring-restore-title">{reason==='missing'?'A chave de criptografia sumiu da sua conta':'A chave de criptografia da conta mudou'}</h2>
+ <p>{reason==='missing'?'Sua conta não tem mais a chave que protege os dados da nuvem, mas este aparelho guardou uma cópia dela.':'A chave gravada na sua conta abre dados diferentes dos que este aparelho conhece. Isso pode ser um erro ou uma troca indevida.'} Nada foi alterado e nada foi sincronizado.</p>
+ <p>Restaurar grava na conta a cópia deste aparelho. O app só restaura se essa cópia abrir todos os dados cifrados da nuvem.</p>
+ <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={busy}/> Confirmo que quero alterar a chave gravada na minha conta.</label>
+ <label>Código de recuperação (opcional: use se a senha atual não abrir a cópia deste aparelho)<input value={code} onChange={e=>setCode(e.target.value)} disabled={busy} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"/></label>
+ <button type="button" disabled={busy||!confirmed} onClick={()=>void run(()=>onRestore(code.trim()||undefined))}>Restaurar a chave deste aparelho</button>
+ {reason==='mismatch'&&<button type="button" disabled={busy||!confirmed} onClick={()=>void run(onAdopt)}>Usar a chave atual da conta (só se ela abrir todos os dados da nuvem)</button>}
+ {message&&<p role="alert" className="access-message">{message}</p>}
+ <button type="button" disabled={busy} onClick={onSkip}>Continuar sem sincronizar</button></section>;
+}
+
 /** Pede o código de recuperação quando a senha nova não abre a chave de criptografia. */
 export function RecoveryCodePrompt({onSubmit,onSkip}:{onSubmit:(code:string)=>Promise<void>;onSkip:()=>void}){
  const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');

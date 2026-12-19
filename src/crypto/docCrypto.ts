@@ -38,5 +38,7 @@ export async function decryptDocument(dataKey: CryptoKey, userId: string, kind: 
   } catch {
     throw Error(`Não foi possível decifrar um registro da nuvem (${where}). Ele pode ter sido alterado ou pertencer a outra chave. Sincronização interrompida; nada foi sobrescrito.`);
   }
-  return JSON.parse(new TextDecoder().decode(plaintext));
+  // M4: conteúdo que decifra mas não é JSON válido vira a mesma mensagem padronizada.
+  try { return JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(plaintext)); }
+  catch { throw Error(`Registro cifrado da nuvem com conteúdo inválido (${where}). Sincronização interrompida; nada foi sobrescrito.`); }
 }
