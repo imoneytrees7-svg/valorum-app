@@ -1,0 +1,35 @@
+import {useState,type FormEvent} from 'react';
+import {normalizeBase32} from '../crypto/encoding';
+
+const warning='Se você perder a senha e também este código, ninguém, nem a Valorum, consegue recuperar os dados guardados na nuvem. Os dados deste aparelho continuam protegidos pela sua senha.';
+
+/** Exibe o código de recuperação uma única vez e pede a confirmação dos 4 últimos caracteres. */
+export function RecoveryCodeNotice({code,onDone}:{code:string;onDone:()=>void}){
+ const [typed,setTyped]=useState(''),[copied,setCopied]=useState('');
+ const expected=normalizeBase32(code).slice(-4);
+ const ok=normalizeBase32(typed)===expected;
+ const copy=async()=>{try{await navigator.clipboard.writeText(code);setCopied('Código copiado. Guarde-o em um lugar seguro e apague-o da área de transferência.');}catch{setCopied('Não foi possível copiar. Anote o código à mão.');}};
+ const submit=(e:FormEvent)=>{e.preventDefault();if(ok)onDone();};
+ return <section aria-labelledby="recovery-code-title"><h2 id="recovery-code-title">Guarde seu código de recuperação</h2>
+ <p>Seus dados agora são criptografados neste aparelho antes de irem para a nuvem. Este código é a única forma de recuperar esses dados se você esquecer a senha. Ele aparece só desta vez.</p>
+ <p className="recovery-code" aria-label={'Código de recuperação: '+code.split('').join(' ')} style={{fontFamily:'monospace',fontSize:'1.15rem',letterSpacing:'0.08em',wordBreak:'break-all',userSelect:'all'}}>{code}</p>
+ <button type="button" onClick={()=>void copy()}>Copiar código</button>
+ {copied&&<p role="status">{copied}</p>}
+ <p role="note"><strong>Atenção:</strong> {warning}</p>
+ <form onSubmit={submit}><label>Para confirmar que guardou, digite os 4 últimos caracteres do código<input value={typed} onChange={e=>setTyped(e.target.value)} maxLength={6} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-invalid={typed.length>=4&&!ok}/></label>
+ {typed.length>=4&&!ok&&<p role="alert">Os caracteres não conferem. Confira o código anotado.</p>}
+ <button type="submit" disabled={!ok}>Guardei o código, continuar</button></form></section>;
+}
+
+/** Pede o código de recuperação quando a senha nova não abre a chave de criptografia. */
+export function RecoveryCodePrompt({onSubmit,onSkip}:{onSubmit:(code:string)=>Promise<void>;onSkip:()=>void}){
+ const [code,setCode]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setMessage('');try{await onSubmit(code);}catch(error){setMessage(error instanceof Error?error.message:'Não foi possível usar o código.');}finally{setBusy(false);}};
+ return <section aria-labelledby="recovery-prompt-title"><h2 id="recovery-prompt-title">Informe o código de recuperação</h2>
+ <p>Sua senha foi redefinida, mas os dados da nuvem continuam cifrados com a chave antiga. Digite o código de recuperação que você guardou (6 grupos de 4 caracteres) para voltar a sincronizar.</p>
+ <form onSubmit={submit}><label>Código de recuperação<input required value={code} onChange={e=>setCode(e.target.value)} disabled={busy} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"/></label>
+ <button type="submit" disabled={busy}>{busy?'Aguarde…':'Usar código e continuar'}</button></form>
+ {message&&<p role="alert" className="access-message">{message}</p>}
+ <p>{warning}</p>
+ <button type="button" disabled={busy} onClick={onSkip}>Continuar sem sincronizar</button></section>;
+}
