@@ -15,7 +15,8 @@ const {supabase}=await import('../src/lib/supabaseClient');
 const profile={user_id:'test-owner',email:'test@example.test',username:'test',role:'member',enabled:true,registration_source:'invitation',access_type:'invitation'};
 await unlock(profile.email,'test-password',profile);
 // E2EE (D-009): com a sincronização cifrada, o envio exige a chave de dados aberta em memória.
-attachDataKey(await generateDataKey(),profile.user_id);
+// Os registros simulados abaixo vêm em texto claro (formato legado): a janela de migração precisa estar aberta (C1).
+attachDataKey(await generateDataKey(),profile.user_id,true);
 supabase.auth.getSession=async()=>({data:{session:{access_token:'test-token',user:{id:profile.user_id}}},error:null}) as any;
 await acceptRemote('months',row(10));
 const response=(rows:Row[])=>Response.json(rows.map(r=>({payload:r,month_key:r.month_key,updated_at:r.updated_at})));
