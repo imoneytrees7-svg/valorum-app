@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.test-run/
+test-results/
+playwright-report/
+.env*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+android/local.properties
+android/.gradle/
+android/**/build/
+ios/**/DerivedData/
+
+# adicionado na copia de trabalho (T-0008)
+.idea/
+android/.idea/
+ios/App/build/

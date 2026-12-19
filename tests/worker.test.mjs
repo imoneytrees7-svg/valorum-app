@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const events={};let installed=[];
+const context={self:{skipWaiting:async()=>{},location:{origin:'http://127.0.0.1:47831'},clients:{claim:async()=>{}},addEventListener:(name,fn)=>events[name]=fn},URL,Promise,caches:{open:async()=>({addAll:async files=>installed=files}),keys:async()=>[],match:async()=>({offline:true})},fetch:async()=>{throw new Error('offline');}};
+vm.runInNewContext(fs.readFileSync('dist/sw.js','utf8'),context);
+await test('cache inclui todos os arquivos necessários para abrir offline',async()=>{let pending;events.install({waitUntil:p=>pending=p});await pending;assert.ok(installed.includes('/index.html'));assert.ok(installed.some(p=>p.endsWith('.js')));assert.ok(installed.some(p=>p.endsWith('.css')));});
+await test('sem rede uma navegação retorna a aplicação do cache',async()=>{let response;events.fetch({request:{url:'http://127.0.0.1:47831/',method:'GET',mode:'navigate'},respondWith:p=>response=p});assert.equal((await response).offline,true);});
+await test('requisições Supabase não são armazenadas pelo service worker',()=>{let intercepted=false;events.fetch({request:{url:'https://example.supabase.co/rest/v1/months',method:'GET'},respondWith:()=>intercepted=true});assert.equal(intercepted,false);});

@@ -1,0 +1,208 @@
+@import "tailwindcss" source(".");
+@config "../tailwind.config.js";
+@layer base {
+ *, ::before, ::after { border-color: #e5e7eb; }
+ button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+}
+@theme {
+ --radius-sm: 0.125rem;
+ --radius: 0.25rem;
+ --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+ --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Thin custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Remove number input spinners for cleaner spreadsheet feel */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.offline-btn { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; border:1px solid #cbd5e1; border-radius:.5rem; padding:.45rem .7rem; background:#f8fafc; color:#334155; font-weight:600; }
+.offline-btn:hover { background:#e2e8f0; }
+.offline-btn:disabled { opacity:.5; cursor:not-allowed; }
+@media (max-width:767px) { aside>div:nth-child(3) { max-height:180px; } input[type=number], input[type=text] { font-size:16px!important; }  }
+
+/* VALORUM — restrained navy, warm gold and white. */
+:root { --valorum-navy:#08172b; --valorum-gold:#c7aa70; --valorum-ink:#172b45; --valorum-paper:#f4f5f7; }
+body { background:var(--valorum-navy); color:var(--valorum-ink); -webkit-font-smoothing:antialiased; }
+.valorum-app { background:var(--valorum-paper); }
+.valorum-masthead { min-height:205px; display:flex; justify-content:space-between; align-items:center; gap:24px; padding:36px 42px; color:white; background:var(--valorum-navy); border-bottom:1px solid #a88b52; }
+.valorum-eyebrow { color:#cfb985; font-size:9px; font-weight:600; letter-spacing:.24em; margin-bottom:12px; }
+.valorum-wordmark { font-family:Baskerville,'Baskerville Old Face',Georgia,'Times New Roman',serif; font-size:clamp(35px,4.5vw,64px); line-height:1.1; letter-spacing:.16em; font-weight:400; }
+.valorum-tagline { margin-top:16px; color:#b7c2d0; font-size:12px; letter-spacing:.04em; }
+.valorum-seal { height:82px; width:82px; color:var(--valorum-gold); flex-shrink:0; }
+.valorum-sidebar { background:var(--valorum-navy)!important; color:#c7d0de; border-color:#26354a!important; width:250px; }
+.valorum-sidebar>div { border-color:#26354a!important; }
+.valorum-sidebar-brand { display:flex; align-items:center; gap:13px; padding:27px 18px; color:var(--valorum-gold); order:-1; }
+.valorum-sidebar-brand h1 { font-family:Baskerville,'Baskerville Old Face',Georgia,serif; font-size:23px; letter-spacing:.13em; color:#fff; }
+.valorum-sidebar-brand p { margin-top:5px; font-size:7px; letter-spacing:.2em; color:#b9a676; }
+.valorum-sidebar [class*="text-slate-"] { color:#abb9cd; }
+.valorum-sidebar button { border-radius:8px; padding-top:10px; padding-bottom:10px; }
+.valorum-sidebar button:hover { background:#182c46; color:#fff; }
+.valorum-sidebar [class*="bg-slate-100"],.valorum-sidebar [class*="bg-slate-800"] { background:#12263e; }
+.valorum-sidebar button.bg-white,.valorum-sidebar button.bg-slate-700,.valorum-sidebar button.bg-blue-50,.valorum-sidebar button.bg-slate-800,.valorum-sidebar button.bg-emerald-700 { background:#c7aa70; color:#08172b; border-color:#c7aa70; }
+.valorum-sidebar button.bg-white svg,.valorum-sidebar button.bg-blue-50 svg,.valorum-sidebar button.bg-slate-800 svg { color:#08172b; }
+.valorum-sidebar button.bg-emerald-50 { background:transparent; color:#d6bd8a; border:1px solid #445065; }
+.valorum-sidebar .text-emerald-600,.valorum-sidebar .text-emerald-500,.valorum-sidebar .text-amber-600 { color:#e0c68d; }
+.valorum-sidebar button.bg-blue-50 .text-emerald-600,.valorum-sidebar button.bg-blue-50 .text-amber-600 { color:#08172b; }
+.valorum-app main>.mx-auto { padding-top:28px; }
+.valorum-app .bg-white { border-color:#dde2e8; box-shadow:0 3px 14px #10274405; }
+.valorum-app main h1,.valorum-app main h2 { letter-spacing:-.02em; }
+.valorum-app main .bg-slate-800 { background:var(--valorum-navy); }
+.valorum-app main .bg-slate-900 { background:var(--valorum-navy); }
+.valorum-app main .bg-blue-50 { background:#edf2f8; }
+.valorum-app main .text-blue-600,.valorum-app main .text-blue-800 { color:#24476d; }
+.valorum-app main .bg-blue-600,.valorum-app main .bg-blue-700 { background:#173653; }
+.valorum-calendar { border-top:2px solid var(--valorum-gold); }
+.valorum-calendar>button { background:var(--valorum-navy); color:#e4cea1; letter-spacing:.02em; }
+.valorum-calendar>button:hover { background:#163251; }
+.valorum-app main .ring-emerald-200 { --tw-ring-color:#c7aa7066; }
+.valorum-app main .bg-emerald-50\/60 { background:#fbf9f2; border-color:#c7aa70; }
+.valorum-app main .bg-emerald-50\/60 .text-emerald-700,.valorum-app main .bg-emerald-50\/60 .text-emerald-600 { color:#77591f; }
+.valorum-app main .bg-emerald-50\/60 .bg-emerald-100 { background:#efe5cf; }
+.valorum-app main input:not([type=checkbox]),.valorum-app main select { border-color:#d1d9e3; box-shadow:none; border-radius:6px; }
+.valorum-app input[type=checkbox] { accent-color:#8b713c; }
+.valorum-app input:focus-visible,.valorum-app select:focus-visible,.valorum-app button:focus-visible,.valorum-app summary:focus-visible { outline:2px solid #aa8438; outline-offset:3px; }
+.valorum-app .offline-btn { background:white; border-color:#d6dce5; color:#223953; border-radius:6px; font-size:11px; }
+.valorum-app .offline-btn:hover { background:#f4efe4; border-color:#b89e69; }
+.valorum-app th { letter-spacing:.07em; }
+.valorum-app main table tbody tr:hover { background:#f8f6ef; }
+.valorum-app main .tabular-nums { font-variant-numeric:tabular-nums; }
+@media(max-width:767px) { .valorum-sidebar { width:100%; height:auto; } .valorum-sidebar-brand { padding:18px; } .valorum-masthead { min-height:155px; padding:25px 20px; } .valorum-seal { width:48px;height:48px; } .valorum-eyebrow { font-size:8px;letter-spacing:.13em; } .valorum-tagline { font-size:10px; max-width:220px; } .valorum-wordmark { font-size:32px;letter-spacing:.12em; } }
+@media(prefers-reduced-motion:reduce) { html {scroll-behavior:auto;} *,*::before,*::after {transition:none!important;animation:none!important;} }
+.account-bar{background:#081629;color:#fff;padding:12px 24px;display:flex;gap:16px;justify-content:space-between;align-items:center;font-size:13px;flex-wrap:wrap}.account-bar button{border:1px solid #b99a5f;border-radius:6px;margin:4px;padding:7px 12px;color:#ead8ab}.access-page{min-height:100vh;background:#081629;display:grid;place-items:center;padding:30px 18px;color:#f8fafc}.access-card{width:100%;max-width:460px;border:1px solid #b99a5f66;border-radius:20px;padding:32px;background:#10223a}.access-card h1{font-family:Baskerville,'Baskerville Old Face',Georgia,serif;font-size:42px;letter-spacing:8px;color:#d7ba7c}.access-card h2{font-size:20px;margin:22px 0 12px}.access-card label{display:block;font-size:13px;margin:16px 0}.access-card input,.access-card textarea{display:block;width:100%;padding:12px;border-radius:6px;background:#081629;border:1px solid #576477;color:white;margin-top:6px}.access-card button{border:1px solid #b99a5f;padding:10px 14px;border-radius:6px;margin:8px 6px 8px 0}.access-card form>button{background:#c6a868;color:#081629;width:100%;font-weight:600}.access-card button:disabled{opacity:.5}.access-card small{display:block;color:#abb8cb;line-height:1.6;margin-top:10px}.access-card nav{margin:18px 0;font-size:12px}.access-message{background:#1f3551;padding:12px;border-radius:6px;margin:12px 0}.accounts-panel{max-width:1100px;margin:30px auto;padding:24px}.accounts-panel h1{font-family:Baskerville,'Baskerville Old Face',Georgia,serif;font-size:30px;color:#14243c}.accounts-panel section{margin:20px 0;background:white;padding:22px;border:1px solid #ddd;border-radius:12px}.accounts-panel button{background:#10223a;color:#fff;padding:10px 14px;border-radius:6px;margin:5px}.accounts-panel input,.accounts-panel select{border:1px solid #abb8cb;padding:10px;border-radius:6px}.accounts-panel table{width:100%;text-align:left;font-size:13px}.accounts-panel td,.accounts-panel th{padding:12px;border-bottom:1px solid #eee}.accounts-panel textarea{width:100%;padding:12px;border:1px solid #abb8cb}.accounts-panel a{text-decoration:underline}
+
+/* Supplied identity: standalone symbol in the sidebar, stacked Baskerville lockup. */
+.valorum-logo {display:block;width:clamp(210px,24vw,290px);height:auto;max-width:100%;}
+.valorum-main-brand {display:flex;flex-direction:column;align-items:center;text-align:center;}
+.valorum-masthead {justify-content:center;padding:26px 36px 24px;min-height:235px;}
+.valorum-main-brand .valorum-tagline {margin-top:16px;max-width:none;}
+.valorum-sidebar-brand {justify-content:center;padding:30px 18px;min-height:140px;}
+.valorum-sidebar-symbol {width:108px;height:auto;display:block;}
+.access-card h1 {margin:0 0 24px;line-height:1;}
+.valorum-login-logo {width:280px;margin:0 auto;}
+.access-card>.valorum-eyebrow {text-align:center;line-height:1.7;}
+@media(max-width:767px){.valorum-sidebar-brand{padding:16px;min-height:84px;}.valorum-sidebar-symbol{width:76px;}.valorum-masthead{padding:24px 18px;min-height:205px;}.valorum-logo{width:225px;}.valorum-main-brand .valorum-tagline{max-width:none;font-size:10px;}.valorum-login-logo{width:250px;}}
+
+/* Explicit contrast for the invitations page outside the financial dashboard. */
+.accounts-panel { color:#e3e9f1; }
+.accounts-panel h1 { color:#d7ba7c; }
+.accounts-panel > p { color:#c8d3e1; line-height:1.65; }
+.accounts-panel .access-message { color:#ffffff; background:#1f3551; border:1px solid #627995; line-height:1.65; overflow-wrap:anywhere; }
+.accounts-panel section { color:#172b45; background:#ffffff; border-color:#d1d9e3; }
+.accounts-panel section h2 { color:#14243c; font-size:18px; font-weight:600; margin-bottom:10px; }
+.accounts-panel section p { color:#334b66; line-height:1.65; margin:10px 0; }
+.accounts-panel input,.accounts-panel select,.accounts-panel textarea { background:#ffffff; color:#172b45; }
+.accounts-panel input::placeholder { color:#526780; opacity:1; }
+.accounts-panel th { color:#14243c; background:#edf2f7; }
+.accounts-panel td { color:#172b45; }
+.accounts-panel button:disabled { background:#e1e7ef; color:#526176; cursor:not-allowed; }
+.accounts-panel button:focus-visible,.accounts-panel input:focus-visible,.accounts-panel select:focus-visible { outline:3px solid #aa8438; outline-offset:3px; }
+.accounts-panel form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.accounts-panel form input { flex:1; min-width:200px; }
+
+/* Valorum interface refinement: quiet surfaces, readable type, clear controls. */
+:root { font-synthesis:none; }
+button,input,select,textarea { font:inherit; }
+button { touch-action:manipulation; }
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid #b28d45; outline-offset:3px; }
+.account-bar { padding:10px 28px; border-bottom:1px solid #ffffff14; font-size:12px; }
+.account-bar button { min-height:40px; border-color:#6c6048; border-radius:9px; }
+.valorum-masthead { min-height:176px; padding:24px 32px; border-bottom:1px solid #c7aa7040; }
+.valorum-masthead .valorum-logo { width:210px; }
+.valorum-main-brand .valorum-tagline { font-size:12px; color:#c5cfdd; margin-top:12px; }
+.valorum-app { background:#f3f5f7; }
+.valorum-app main>.mx-auto { padding-top:24px; }
+.valorum-app main .bg-white { border-color:#e0e5eb; box-shadow:0 4px 20px #172b4505; border-radius:12px; }
+.valorum-app main :is(.text-slate-400,.text-slate-300) { color:#52647a; }
+.valorum-app main :is(.text-\[9px\],.text-\[10px\],.text-\[11px\]) { font-size:12px; line-height:1.5; }
+.valorum-app main input:not([type=checkbox]),.valorum-app main select { min-height:36px; }
+.valorum-metric { padding:18px; min-width:0; gap:10px; }
+.valorum-metric .text-lg { font-size:clamp(20px,2vw,26px); font-weight:600; letter-spacing:-.04em; overflow-wrap:anywhere; }
+.valorum-calendar { border-top:1px solid #c7aa7080; gap:16px; }
+.valorum-calendar button { min-height:44px; }
+.valorum-sidebar { width:248px; }
+.valorum-sidebar-brand { min-height:110px; padding:22px; }
+.valorum-sidebar-symbol { width:82px; }
+.valorum-sidebar button { min-height:42px; font-size:12px; }
+.valorum-sidebar [aria-current=page] { box-shadow:inset 3px 0 0 #f4e5c6; }
+.valorum-sidebar :is(.text-\[9px\],.text-\[11px\]) { font-size:11px; }
+.access-page { background:radial-gradient(ellipse at top,#18304a 0,#081629 65%); padding:40px 20px; }
+.access-card { max-width:440px; padding:36px; border:1px solid #c7aa7038; border-radius:24px; box-shadow:0 24px 80px #00000030; background:#10223a; }
+.access-card h1 { margin-bottom:16px; }
+.valorum-login-logo { width:228px; }
+.access-card h2 { font-size:22px; font-weight:500; letter-spacing:-.025em; margin:28px 0 20px; }
+.access-card label { font-size:14px; color:#dde5ef; }
+.access-card input,.access-card textarea { min-height:48px; border-radius:10px; border-color:#50627a; font-size:16px; }
+.access-card form>button { min-height:48px; border-radius:10px; margin:12px 0 0; }
+.access-card nav { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:24px 0; }
+.access-card nav button { margin:0; min-height:44px; padding:10px 8px; border-color:#4b5e77; color:#cbd6e5; font-size:12px; }
+.access-card nav button[aria-pressed=true] { border-color:#c7aa70; color:#ecd8ad; background:#c7aa7010; }
+.password-field { position:relative; display:block; }
+.password-field input { padding-right:84px; }
+.access-card .password-toggle { position:absolute; right:5px; top:5px; margin:0; min-height:38px; padding:6px 10px; border:0; color:#e3cd9e; font-size:12px; }
+.access-help { border-top:1px solid #ffffff1c; padding-top:18px; color:#b6c5d8; font-size:12px; }
+.access-help summary { cursor:pointer; min-height:32px; }
+.access-message { color:#f3f6fb; line-height:1.6; overflow-wrap:anywhere; }
+.accounts-panel { padding:28px; }
+.accounts-panel h1 { font-size:36px; letter-spacing:-.02em; margin-bottom:12px; }
+.accounts-panel section { padding:26px; border-radius:16px; box-shadow:0 8px 32px #0000000a; }
+.accounts-panel input,.accounts-panel select,.accounts-panel button { min-height:44px; border-radius:9px; }
+.accounts-panel table { font-size:14px; margin:18px 0; }
+.accounts-panel td,.accounts-panel th { padding:16px 12px; }
+@media(max-width:767px) {
+ .account-bar { padding:10px 16px; gap:6px; }
+ .valorum-sidebar { width:100%; }
+ .valorum-sidebar-brand { min-height:68px; padding:12px; }
+ .valorum-sidebar-symbol { width:52px; }
+ .valorum-sidebar>div:nth-child(3) { max-height:280px; }
+ .valorum-sidebar>div:nth-child(3) .space-y-0\.5 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+ .valorum-sidebar>div:last-child { display:none; }
+ .valorum-masthead { min-height:138px; padding:20px; }
+ .valorum-masthead .valorum-logo { width:180px; }
+ .valorum-metric { padding:16px; }
+ .access-card { padding:28px 22px; border-radius:20px; }
+ .access-page { padding:20px 14px; }
+ .accounts-panel { margin:16px auto; padding:16px; }
+ .accounts-panel section { padding:18px; }
+ .accounts-panel h1 { font-size:30px; }
+}
+
+.security-form { color:#14243c; }
+.security-form h2,.security-form h3 { font-size:20px; font-weight:600; margin-bottom:12px; }
+.security-form p { font-size:13px; line-height:1.6; margin:10px 0; }
+.security-form label { display:flex; flex-direction:column; gap:6px; font-size:14px; margin:12px 0; }
+.security-form input { border:1px solid #8191a4; border-radius:8px; padding:12px; background:white; color:#14243c; min-height:44px; }
+.security-form button { margin:4px; min-height:44px; }
+
+.access-card .forgot-password-link{display:block;width:100%;min-height:44px;margin:4px 0 0;padding:10px 0;background:transparent;border:0;border-radius:0;box-shadow:none;color:#fff;font-size:13px;font-weight:400;text-align:center;cursor:pointer}
+.access-card .forgot-password-link:hover:not(:disabled){text-decoration:underline;text-underline-offset:3px}
+.access-card .forgot-password-link:focus-visible{outline:2px solid #c7aa70;outline-offset:2px}

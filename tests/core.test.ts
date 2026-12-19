@@ -1,0 +1,58 @@
+import 'fake-indexeddb/auto';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { acceptRemote, allEntries, edit, allHistory, importBackup, validateBackup, resolveConflict, type Backup, type Row } from '../src/offline/store';
+import { syncOne } from '../src/offline/sync';
+import { computeSummary } from '../src/lib/calc';
+import seed from './fixture';
+const row=(value:number):Row=>({month_key:'teste',year:2025,label:'Teste',updated_at:'2026-09-01T00:00:00Z',data:{value}});
+const fixture:Backup={schemaVersion:1,source:'https://example.supabase.co',tables:{months:[row(10)],checklist_state:[],biz_months:[],biz_kpis:[]}};
+const current=async()=> (await allEntries()).find(e=>e.key==='months/teste')!;
+Object.defineProperty(globalThis,'navigator',{value:{locks:{request:async(...args:any[])=>args.at(-1)()}},configurable:true});
+const {unlock,readVault}=await import('../src/auth/vault');
+const {supabase}=await import('../src/lib/supabaseClient');
+const profile={user_id:'test-owner',email:'test@example.test',username:'test',role:'member',enabled:true,registration_source:'invitation',access_type:'invitation'};
+await unlock(profile.email,'test-password',profile);
+supabase.auth.getSession=async()=>({data:{session:{access_token:'test-token',user:{id:profile.user_id}}},error:null}) as any;
+await acceptRemote('months',row(10));
+const response=(rows:Row[])=>Response.json(rows.map(r=>({payload:r,month_key:r.month_key,updated_at:r.updated_at})));
+await test('preserva cálculos reais de setembro e parcelas informativas',()=>{
+ const september=seed.tables.months.find(r=>r.month_key==='setembro')!;
+ const s=computeSummary(september.data as never);
+ assert.equal(s.rendaBruta,6600);assert.ok(Math.abs(s.totalSaidas-3721.11)<.001);assert.equal(s.totalParcelamentos,0);assert.equal(s.totalInvestido,3006);assert.ok(Math.abs(s.saldoLivre-2878.89)<.001);
+});
+await test('salva edição no IndexedDB e guarda a versão anterior',async()=>{
+ await edit('months',row(20));assert.deepEqual((await current()).row.data,{value:20});assert.equal((await current()).dirty,true);assert.equal((await allHistory()).length,1);
+ // An independent transaction reads committed bytes, rather than React state.
+ const stored=(await readVault()).entries.find(e=>e.key==='months/teste')!;assert.equal((stored.row.data as any).value,20);
+});
+await test('falha de rede mantém alterações pendentes',async()=>{
+ globalThis.fetch=async()=>{throw new TypeError('offline');};await assert.rejects(syncOne(await current()));assert.equal((await current()).dirty,true);
+});
+await test('mudança remota cria conflito sem sobrescrever',async()=>{
+ let calls=0;globalThis.fetch=async()=>{calls++;return response([row(30)]);};await syncOne(await current());assert.equal(calls,1);assert.deepEqual((await current()).conflict?.data,{value:30});assert.deepEqual((await current()).row.data,{value:20});
+});
+await test('resolução explícita preserva histórico e baseline',async()=>{
+ await resolveConflict('months/teste','remote');assert.deepEqual((await current()).row.data,{value:30});assert.equal((await current()).dirty,false);assert.equal((await allHistory()).length,2);
+ await edit('months',row(40));
+});
+await test('PATCH condicional protege versão no servidor',async()=>{
+ let condition='';globalThis.fetch=async(url,options)=>{if(options?.method==='PATCH'){condition=String(url);return response([{...row(40),updated_at:'2026-09-02T00:00:00Z'}]);}return response([row(30)]);};
+ await syncOne(await current());assert.match(condition,/updated_at=eq\./);assert.equal((await current()).dirty,false);assert.deepEqual((await current()).row.data,{value:40});
+});
+await test('edição feita durante envio continua pendente',async()=>{
+ await edit('months',row(50));let release:()=>void=()=>{};let started:()=>void=()=>{};const gate=new Promise<void>(r=>release=r);const start=new Promise<void>(r=>started=r);
+ globalThis.fetch=async(_url,options)=>{if(options?.method==='PATCH'){started();await gate;return response([{...row(50),updated_at:'2026-09-03T00:00:00Z'}]);}return response([{...row(40),updated_at:'2026-09-02T00:00:00Z'}]);};
+ const sending=syncOne(await current());await start;await edit('months',row(60));release();await sending;assert.deepEqual((await current()).row.data,{value:60});assert.deepEqual((await current()).base?.data,{value:50});assert.equal((await current()).dirty,true);
+});
+await test('zero linhas atualizadas não informa sucesso',async()=>{
+ globalThis.fetch=async(_url,options)=>options?.method==='PATCH'?response([]):response([{...row(50),updated_at:'2026-09-03T00:00:00Z'}]);
+ await syncOne(await current());assert.equal((await current()).dirty,true);assert.notEqual((await current()).conflict,undefined);
+});
+await test('backup inválido é rejeitado sem alterar registros',async()=>{
+ const before=await allEntries();assert.throws(()=>validateBackup({schemaVersion:1,tables:{months:[]}}));assert.deepEqual(await allEntries(),before);
+});
+await test('restauração de backup mantém cópia anterior e fila pendente',async()=>{
+ const backup={...fixture,tables:{...fixture.tables,months:[{month_key:'teste',data:{}}]}};const count=(await allHistory()).length;
+ await importBackup(backup);assert.equal((await current()).dirty,true);assert.deepEqual((await current()).row.data,{});assert.equal((await allHistory()).length,count+1);
+});
