@@ -5,9 +5,13 @@ export type VaultState={profile:Profile;entries:import('../offline/store').Entry
 type Envelope={salt:Uint8Array;iv:Uint8Array;data:ArrayBuffer;pending?:Envelope};
 export class VaultPasswordMismatch extends Error {}
 const pendingMessage="Há uma troca de senha pendente. Entre com internet usando a senha nova; se ela não funcionar, use a anterior. Seus dados foram preservados.";
-let context:{id:string;key:CryptoKey;profile:Profile}|null=null;
+// dataKey: chave de dados da E2EE (D-009). Só em memória, nunca persistida no cofre.
+let context:{id:string;key:CryptoKey;profile:Profile;dataKey?:CryptoKey}|null=null;
 const encoder=new TextEncoder();
 export const account=()=>{if(!context)throw Error('Entre na sua conta.');return context.profile;};
+/** Chave de dados da sincronização cifrada, ou undefined se ainda não foi aberta (ex.: acesso offline). */
+export const dataKey=()=>context?.dataKey;
+export function attachDataKey(key:CryptoKey,userId:string){if(!context)throw Error('Entre na sua conta.');if(context.profile.user_id!==userId)throw Error('A chave de criptografia pertence a outro cadastro.');context={...context,dataKey:key};}
 async function database(){return new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('valorum-vaults-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('vaults');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function envelope(id:string):Promise<Envelope|undefined>{const db=await database();return new Promise((resolve,reject)=>{const t=db.transaction('vaults');const r=t.objectStore('vaults').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);t.oncomplete=()=>db.close();});}
 async function persist(id:string,e:Envelope){const db=await database();return new Promise<void>((resolve,reject)=>{const t=db.transaction('vaults','readwrite');t.objectStore('vaults').put(e,id);t.oncomplete=()=>{db.close();resolve();};t.onerror=()=>{db.close();reject(t.error);};});}
@@ -54,7 +58,7 @@ export async function changeVaultPassword(newPassword:string,updateRemote:()=>Pr
   const state=await decrypt(saved,c.key),salt=crypto.getRandomValues(new Uint8Array(16));
   const key=await deriveKey(newPassword,salt),candidate=await encrypt(state,key,salt);
   await persist(c.id,{...saved,pending:candidate});
-  try{await updateRemote();await persist(c.id,candidate);context={...c,key};}
+  try{await updateRemote();await persist(c.id,candidate);context={...(context??c),key};}
   catch{throw Error(pendingMessage);}
  }));
 }
