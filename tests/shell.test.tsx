@@ -34,7 +34,7 @@ await settle(()=>!!$('.v-header'),'casca carregada');
 
 test('cabeçalho: saudação, seções disponíveis, offline e rodapé',()=>{
  assert.match($('.v-brand')!.textContent!,/VALORUM Offline(Bom dia|Boa tarde|Boa noite), ana\./);
- assert.deepEqual([...document.querySelectorAll('.v-main-nav button')].map(b=>b.textContent),['Visão geral','Meses','Patrimônio','Auditoria']);
+ assert.deepEqual([...document.querySelectorAll('.v-main-nav button')].map(b=>b.textContent),['Visão geral','Meses','Patrimônio','Cartões','Auditoria']);
  assert.equal($('.v-main-nav [aria-current=page]')!.textContent,'Visão geral');
  assert.equal($('.v-bell')!.getAttribute('aria-label'),'Notificações: 1 não lidas');
  assert.match($('.v-footer')!.textContent!,/Offline · cópia local criptografada/);
@@ -99,6 +99,57 @@ await test('hash #meses abre o consolidado com o trilho de meses; voltar do Andr
  assert.equal($('[role=dialog]'),null);
  await act(async()=>{window.dispatchEvent(new dom.window.Event('valorum:back'));});
  assert.equal($('.v-main-nav [aria-current=page]')!.textContent,'Visão geral');assert.equal(window.location.hash,'#dashboard');
+});
+
+await test('cartões: cadastro com validação, cartão que vira, compra parcelada e pausa',async()=>{
+ const submit=async()=>{await act(async()=>{document.querySelector('[role=dialog] .v-form')!.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));});};
+ await click(byText('.v-main-nav button','Cartões'));
+ assert.equal(window.location.hash,'#cartoes');assert.equal($('.v-main-nav [aria-current=page]')!.textContent,'Cartões');
+ assert.match($('.v-empty-state')!.textContent!,/Um lugar para seus cartões/);
+ await click(byText('.v-pill','Cadastrar primeiro cartão'));
+ assert.equal($('[role=dialog]')!.getAttribute('aria-label'),'Dados do cartão');
+ await type($('[role=dialog] input[maxlength="100"]'),'Principal');
+ await type($('[role=dialog] input[step=".01"]'),'2000');
+ const [closing]=[...document.querySelectorAll('[role=dialog] input[max="31"]')];
+ await type(closing,'40');await submit();
+ await settle(()=>$('[role=dialog] .v-error')?.textContent==='Dados do cartão inválidos.','fechamento inválido recusado');
+ await type(closing,'5');await submit();
+ await settle(()=>!!$('.v-credit-card'),'cartão salvo');
+ assert.equal($('[role=dialog]'),null);
+ assert.match($('.v-card-view')!.textContent!,/FechamentoDia 5VencimentoDia 10/);
+ assert.match($('.v-credit-front')!.textContent!,/Principal.*ATIVO/);
+ const flip=$('.v-credit-card')!;assert.equal(flip.getAttribute('aria-label'),'Principal. Virar cartão');
+ await click(flip);assert.equal(flip.getAttribute('aria-label'),'Principal. Voltar à frente');assert.ok(flip.classList.contains('flipped'));
+ await click(byText('.v-card-view .v-pill','Registrar compra'));
+ assert.equal($('[role=dialog]')!.getAttribute('aria-label'),'Registrar compra no cartão');
+ await type($('[role=dialog] input[type=number]'),'100');
+ await type($('[role=dialog] input[maxlength="160"]'),'Notebook');
+ await type($('[role=dialog] input[max="600"]'),'3');
+ assert.match($('[role=dialog] .v-form')!.textContent!,/Valor da parcela mensal \(R\$\)/);
+ assert.match($('[role=dialog] .v-subtle')!.textContent!,/3 parcelas de R\$\u00a0100,00 · Total: R\$\u00a0300,00/);
+ await submit();
+ await settle(()=>$('.v-toast')?.textContent?.includes('Despesa registrada.')??false,'compra registrada');
+ const months=(await allEntries()).filter(e=>e.table==='months'&&(e.row.data as any)?.creditCards);
+ assert.equal(months.length,1);
+ const data=months[0].row.data as any;
+ assert.equal(data.creditCards[0].closingDay,5);
+ const row=data.parcelamentos.find((r:any)=>r.item==='Notebook');
+ assert.deepEqual([row.cardId,row.previsto,row.real,row.parcelasRestantes,row.totalParcelas,row.pago],[data.creditCards[0].id,100,0,3,3,false]);
+ assert.match($('.v-movement-list')!.textContent!,/Notebook3 parcela\(s\) restante\(s\) · Sem confirmação de pagamento/);
+ assert.match($('.v-section-amount')!.textContent!,/100,00/);
+ await click(byText('.v-card-view .v-pill','Pausar no painel'));
+ await settle(()=>!!byText('.v-card-view .v-pill','Retomar no painel'),'cartão pausado');
+ assert.ok((byText('.v-card-view .v-pill','Registrar compra') as HTMLButtonElement).disabled);
+ assert.match($('.v-credit-front')!.textContent!,/PAUSADO/);
+});
+
+test('compras parceladas no mês: seletor de cartão com pausado e cartão removido',async()=>{
+ const {default:BudgetBlock}=await import('../src/components/BudgetBlock');
+ const cards=[{id:'c1',name:'Principal',last4:'',limit:0,closingDay:1,dueDay:10,paused:false,color:'navy'},{id:'c2',name:'Reserva',last4:'',limit:0,closingDay:1,dueDay:10,paused:true,color:'gold'}];
+ const html=renderToStaticMarkup(React.createElement(BudgetBlock,{title:'Compras parceladas',accent:'rose',items:[{id:'a',item:'TV',previsto:100,real:0,cardId:'c1',parcelasRestantes:2},{id:'b',item:'Sofá',previsto:50,real:0,cardId:'velho',parcelasRestantes:1}],onChange:()=>{},showParcelas:true,showPago:true,cards}));
+ assert.match(html,/aria-label="Cartão de TV"/);assert.match(html,/Cartão não disponível/);
+ assert.match(html,/<option value="c2" disabled="">Reserva \(pausado\)<\/option>/);
+ assert.doesNotMatch(renderToStaticMarkup(React.createElement(BudgetBlock,{title:'X',accent:'rose',items:[{id:'a',item:'TV',previsto:1,real:0}],onChange:()=>{},showParcelas:true})),/Cartão de/);
 });
 
 test('visão geral: aviso de pagamento pendente e "tudo pago"',()=>{
