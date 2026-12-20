@@ -38,9 +38,29 @@ async function openPayload(owner:string,table:Table,r:{payload:unknown;month_key
  const value=await decryptDocument(key,owner,table,r.month_key,r.payload);
  if(!isObject(value)||Object.keys(value).sort().join()!=='rev,row'||!Number.isSafeInteger(value.rev)||(value.rev as number)<1||!isObject(value.row))throw Error(`Registro cifrado da nuvem com conteúdo inválido (${where}). Sincronização interrompida; nada foi sobrescrito.`);
  const rev=value.rev as number,known=Math.max(local.seen?.[where]??0,seenNow.get(where)??0);
- if(rev<known)throw Error(`A nuvem devolveu uma versão mais antiga de um registro cifrado (${where}: revisão ${rev}, este aparelho já viu a ${known}). Sincronização interrompida; nada foi sobrescrito.`);
+ if(rev<known)throw new RevisionRollback(table,r.month_key,rev,known);
  seenNow.set(where,Math.max(rev,known));
  return {...(value.row as Row),month_key:r.month_key,updated_at:r.updated_at};
+}
+/**
+ * M1/N3: a nuvem devolveu uma revisão menor que a já vista neste aparelho. Pode ser rollback (ataque)
+ * ou um mês apagado e recriado (por exemplo, por um admin ou por uma versão antiga e depois por outro
+ * aparelho, que recomeça em `rev 1`). O app não distingue os dois casos sozinho: para e indica o suporte.
+ */
+export class RevisionRollback extends Error{
+ constructor(readonly table:Table,readonly monthKey:string,readonly rev:number,readonly known:number){
+  super(`A nuvem devolveu uma versão mais antiga de um registro cifrado (${table}/${monthKey}: revisão ${rev}, este aparelho já viu a ${known}). Sincronização interrompida; nada foi sobrescrito. Se esse mês foi apagado e criado de novo na nuvem, contate o suporte para conferir e reconciliar só esse mês.`);
+ }
+}
+/**
+ * N3: procedimento de reconciliação de UM mês (uso do suporte, depois de conferir com a pessoa que o mês
+ * foi de fato apagado e recriado). Esquece a revisão vista neste aparelho só para `table/monthKey`;
+ * a próxima sincronização aceita a versão atual da nuvem (ainda autenticada pela chave da conta) e
+ * volta a proteger esse mês a partir dela. Os outros meses continuam protegidos. Não grava nada na nuvem.
+ */
+export async function reconcileMonthRevision(table:Table,monthKey:string){
+ const where=entryKey(table,monthKey);
+ await updateE2eeLocal(l=>{const seen={...(l.seen??{})};delete seen[where];return {...l,seen};});
 }
 async function rememberSeen(seenNow:Map<string,number>){
  if(!seenNow.size)return;

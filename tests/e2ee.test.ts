@@ -17,7 +17,7 @@ Object.defineProperty(globalThis,'navigator',{value:{locks:{request:async(...arg
 const {unlock,dataKey,attachDataKey,e2eeLocal,updateE2eeLocal,legacyAllowed}=await import('../src/auth/vault');
 const flow=await import('../src/auth/keyringFlow');
 const {establishKeyring,repairKeyring,prepareKeyringForPasswordChange,changeAccountPassword,regenerateRecoveryCode,confirmRecoveryCode,restoreLocalKeyring,adoptServerKeyring,resolveKeyringAtLogin,KeyringConflict}=flow;
-const {request,syncOne,synchronize,isLegacyRow}=await import('../src/offline/sync');
+const {request,syncOne,synchronize,isLegacyRow,reconcileMonthRevision,RevisionRollback}=await import('../src/offline/sync');
 const {edit,allEntries}=await import('../src/offline/store');
 const {supabase}=await import('../src/lib/supabaseClient');
 
@@ -558,6 +558,28 @@ await test('[N2] restaurar a chave num aparelho que nunca sincronizou não reabr
  await unlock(device2.email,'senha-1',device2);
  await restoreLocalKeyring(srv2.client,srv2.listDocs,srv2.user(),'senha-1');
  assert.equal(await openMigrationState(dataKey()!,USER,srv2.s.metadata.valorum_e2ee_state),true,'ainda há linha legada: janela aberta');
+});
+
+await test('[N3] mês apagado e recriado com rev 1: sincronização para com orientação ao suporte; reconciliar só esse mês destrava',async()=>{
+ await freshDevice();const srv=fakeServer();srv.install();
+ await establishKeyring(srv.client,srv.listDocs,srv.user(),'senha-1');await confirmRecoveryCode();
+ for(const renda of [1,2]){await edit('months',{month_key:'2026-08',data:{renda}});await edit('months',{month_key:'2026-09',data:{renda}});await synchronize();}
+ assert.equal((await e2eeLocal()).seen?.['months/2026-08'],2);assert.equal((await e2eeLocal()).seen?.['months/2026-09'],2);
+ // Um admin apaga 2026-08 e outro aparelho (que nunca viu esse mês) o recria com rev 1, com a mesma chave da conta.
+ srv.s.docs.set('months/2026-08',{payload:await sealedDoc(dataKey()!,'months','2026-08',{renda:9}),month_key:'2026-08',updated_at:'2026-12-01T00:00:00Z'});
+ srv.s.writes.length=0;const before=JSON.stringify(await allEntries());
+ await assert.rejects(synchronize(),(e:unknown)=>e instanceof RevisionRollback&&e.monthKey==='2026-08'&&e.rev===1&&e.known===2&&/contate o suporte/.test(e.message)&&/nada foi sobrescrito/.test(e.message));
+ assert.equal(srv.s.writes.length,0);assert.equal(JSON.stringify(await allEntries()),before);
+ // Procedimento de reconciliação (suporte): esquece a revisão só desse mês, sem gravar na nuvem.
+ await reconcileMonthRevision('months','2026-08');
+ assert.equal(srv.s.writes.length,0);assert.equal((await e2eeLocal()).seen?.['months/2026-08'],undefined);assert.equal((await e2eeLocal()).seen?.['months/2026-09'],2);
+ await synchronize();
+ assert.equal((await e2eeLocal()).seen?.['months/2026-08'],1,'volta a proteger a partir da versão recriada');
+ assert.deepEqual((await allEntries()).find(e=>e.key==='months/2026-08')!.row.data,{renda:9});
+ // Os outros meses continuam protegidos contra rollback.
+ const sep=srv.s.docs.get('months/2026-09')!;
+ srv.s.docs.set('months/2026-09',{...structuredClone(sep),payload:await sealedDoc(dataKey()!,'months','2026-09',{renda:0},1),updated_at:'2099-01-01T00:00:00Z'});
+ await assert.rejects(synchronize(),(e:unknown)=>e instanceof RevisionRollback&&e.monthKey==='2026-09');
 });
 
 export type {Keyring};
