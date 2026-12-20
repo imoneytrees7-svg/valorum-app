@@ -5,11 +5,12 @@ import { computeSummary } from "../lib/calc";
 import SummaryCards from "./SummaryCards";
 import BudgetBlock from "./BudgetBlock";
 import Checklist from "./Checklist";
-import InvestimentoCard from "./InvestimentoCard";
+import { InvestmentSummary } from "./patrimonio/Patrimonio";
 import MonthPieChart from "./MonthPieChart";
 
 interface Props {
   onOpenForecast: () => void;
+  onOpenInvestments?: () => void;
   monthLabel: string;
   monthKey: string;
   previous?: MonthRecord;
@@ -23,6 +24,7 @@ interface Props {
 
 export default function MonthView({
   onOpenForecast,
+  onOpenInvestments,
   monthLabel,
   monthKey,
   previous,
@@ -34,7 +36,6 @@ export default function MonthView({
   lastSavedAt,
 }: Props) {
   const summary = computeSummary(data);
-  const totalInvestido = summary.totalInvestido;
 
   return (
     <div className="space-y-5">
@@ -95,18 +96,8 @@ export default function MonthView({
 
         <div className="min-w-0 space-y-4">
           <Checklist state={checklist} onChange={onChecklistChange} />
-          <InvestimentoCard
-            title="Investimentos — Renda Fixa"
-            items={data.investRF}
-            onChange={(items) => onDataChange({ ...data, investmentBalanceRecorded:true, investRF: items })}
-            totalInvestido={totalInvestido}
-          />
-          <InvestimentoCard
-            title="Investimentos — Renda Variável"
-            items={data.investRV}
-            onChange={(items) => onDataChange({ ...data, investmentBalanceRecorded:true, investRV: items })}
-            totalInvestido={totalInvestido}
-          />
+          {/* Produção 25/10: os saldos de investimento saíram do mês e são editados no Patrimônio. */}
+          <InvestmentSummary data={data} onOpen={onOpenInvestments} />
         </div>
       </div>
 

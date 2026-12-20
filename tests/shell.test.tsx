@@ -34,7 +34,7 @@ await settle(()=>!!$('.v-header'),'casca carregada');
 
 test('cabeçalho: saudação, seções disponíveis, offline e rodapé',()=>{
  assert.match($('.v-brand')!.textContent!,/VALORUM Offline(Bom dia|Boa tarde|Boa noite), ana\./);
- assert.deepEqual([...document.querySelectorAll('.v-main-nav button')].map(b=>b.textContent),['Visão geral','Meses','Auditoria']);
+ assert.deepEqual([...document.querySelectorAll('.v-main-nav button')].map(b=>b.textContent),['Visão geral','Meses','Patrimônio','Auditoria']);
  assert.equal($('.v-main-nav [aria-current=page]')!.textContent,'Visão geral');
  assert.equal($('.v-bell')!.getAttribute('aria-label'),'Notificações: 1 não lidas');
  assert.match($('.v-footer')!.textContent!,/Offline · cópia local criptografada/);
@@ -121,6 +121,90 @@ test('gráfico de distribuição da renda e texto do checklist seguem a produç�
  assert.match(pie,/role="img" aria-label="Distribuição da renda mensal"/);assert.match(pie,/Renda do mês/);assert.match(pie,/#0C1A2E/);assert.match(pie,/Sobra do mês \(receitas − despesas\)/);
  const list=renderToStaticMarkup(React.createElement(Checklist,{state:{month_key:'2027-09',paid_self_first:false,lived_three_steps_below:false,reinvested_dividends:false},onChange:()=>{}}));
  assert.match(list,/Reinvesti todos os dividendos e juros que recebi\?/);assert.doesNotMatch(list,/Reeg/);
+});
+
+const panel=(title:string)=>[...document.querySelectorAll('.investment-panel')].find(p=>p.querySelector('h2')?.textContent===title) as HTMLElement|undefined;
+const choose=async(el:Element|null|undefined,value:string)=>{assert.ok(el);await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLSelectElement.prototype,'value')!.set!.call(el,value);el!.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});};
+const submitForm=async(form:Element|null|undefined)=>{assert.ok(form);await act(async()=>{form!.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));});};
+const monthRow=async(key:string)=>(await allEntries()).find(e=>e.table==='months'&&e.row.month_key===key)?.row.data as any;
+
+await test('Patrimônio: seção na barra, caixa, aporte, cadastro de ação e compra gravam no mês com os campos da produção',async()=>{
+ await click(byText('.v-main-nav button','Patrimônio'));
+ await settle(()=>!!$('.investments'),'módulo Patrimônio');
+ assert.equal(window.location.hash,'#patrimonio');assert.equal($('.v-main-nav [aria-current=page]')!.textContent,'Patrimônio');
+ assert.deepEqual([...document.querySelectorAll('.investment-tabs button')].map(b=>b.textContent),['Visão geral','Ações','FIIs','Renda fixa','Evolução patrimonial','Planejador','Proventos e alertas']);
+ const key=($('.investment-toolbar select') as HTMLSelectElement).value;
+ assert.ok(byText('.investments button','Transportar o último saldo anterior'),'sem saldo: oferece transportar');
+ assert.ok(panel('Valores anteriores — A classificar'));
+ // Caixa de abertura
+ await type(panel('Caixa de investimentos')!.querySelector('input'),'1000');
+ await submitForm(panel('Caixa de investimentos')!.querySelector('form'));
+ await settle(()=>$('.investment-message')?.textContent==='Salvo neste dispositivo. A sincronização segue o status do painel.','caixa salvo');
+ assert.equal((await monthRow(key)).investmentCash,1000);
+ // Aporte externo de 500 com 0 de custo
+ const moves=panel('Movimentações')!;
+ await type(moves.querySelectorAll('input[type=number]')[0],'500');
+ await submitForm(moves.querySelector('form'));
+ await settle(()=>/Aporte · R\$\u00a0500,00/.test(panel('Movimentações')!.textContent!),'aporte listado');
+ assert.equal((await monthRow(key)).investmentCash,1500);
+ // Cadastro de ação: 10 × 30
+ await click(byText('.investment-tabs button','Ações'));
+ await click(byText('.investments button','+ Cadastrar investimento'));
+ const form=panel('Cadastro da posição')!;
+ await type(form.querySelector('input[maxlength="120"]'),'Banco Seguro');
+ const nums=form.querySelectorAll('input[type=number]');
+ await type(nums[0],'10');await type(nums[1],'28');await type(nums[2],'30');
+ await type(form.querySelector('input[type=date]'),'2027-09-01');
+ assert.match(form.querySelector('output')!.textContent!,/R\$\u00a0300,00/);
+ await submitForm(form);
+ await settle(()=>!panel('Cadastro da posição')&&/Banco Seguro/.test($('.investments')!.textContent!),'posição salva');
+ let saved=await monthRow(key);
+ const pos=saved.investRV.find((i:any)=>i.item==='Banco Seguro');
+ assert.equal(pos.real,300);assert.deepEqual([pos.investment.assetClass,pos.investment.quantity,pos.investment.averageCost,pos.investment.price,pos.investment.source],['stock',10,28,30,'Informado pelo usuário']);
+ assert.equal(saved.investmentBalanceRecorded,true);assert.equal(saved.investmentOpeningRecorded,false);
+ assert.match($('.investments')!.textContent!,/Resultado não realizado: R\$\u00a020,00/);
+ // Compra de 5 a 30 pelo caixa
+ await click(byText('.investment-tabs button','Visão geral'));
+ const ops=panel('Movimentações')!;
+ await choose(ops.querySelector('select'),'buy');
+ await choose(panel('Movimentações')!.querySelectorAll('select')[1],pos.id);
+ const tradeNums=panel('Movimentações')!.querySelectorAll('input[type=number]');
+ await type(tradeNums[0],'5');await type(tradeNums[1],'30');
+ await submitForm(panel('Movimentações')!.querySelector('form'));
+ await settle(()=>/Compra · R\$\u00a0150,00/.test(panel('Movimentações')!.textContent!),'compra listada');
+ saved=await monthRow(key);
+ assert.equal(saved.investmentCash,1350);assert.equal(saved.investRV.find((i:any)=>i.id===pos.id).investment.quantity,15);
+ assert.deepEqual(saved.investmentMovements.map((m:any)=>m.kind),['deposit','buy']);
+ // Compra acima do caixa: mensagem da produção, nada gravado
+ await type(panel('Movimentações')!.querySelectorAll('input[type=number]')[0],'1000');
+ await submitForm(panel('Movimentações')!.querySelector('form'));
+ await settle(()=>$('.investment-message')?.textContent==='Caixa insuficiente. Registre o aporte externo antes da compra.','caixa insuficiente');
+ assert.equal((await monthRow(key)).investmentMovements.length,2);
+ // Evolução e planejador abrem com os dados do mês
+ await click(byText('.investment-tabs button','Evolução patrimonial'));
+ assert.ok($('[aria-label="Evolução dos saldos de investimentos registrados"]'));assert.match($('.investments')!.textContent!,/Rendimento apuradoNão apurável/);
+ await click(byText('.investment-tabs button','Planejador'));
+ assert.match($('.investments')!.textContent!,/Planejador de renda e aportes/);
+ // Visão geral do app mostra o novo patrimônio
+ await click(byText('.v-main-nav button','Visão geral'));
+ assert.match($('.v-wealth')!.textContent!,/R\$\u00a0450,00/);
+});
+
+test('cadastro de posição consulta a B3 por um transporte isolado (servidor falso) e mostra a data-com',async()=>{
+ const {default:PositionForm}=await import('../src/components/patrimonio/PositionForm');
+ const calls:any[]=[];
+ const fake={endpoint:'https://b3.fake/functions/v1/valorum-b3',apiKey:'chave-falsa',accessToken:async()=>'token-falso',
+  fetch:(async(url:string,init:any)=>{calls.push({url,headers:init.headers,body:JSON.parse(init.body)});return new Response(JSON.stringify({ticker:'TAEE11',source:'B3',events:[],fetchedAt:'2027-09-10T12:00:00Z',latestDataCom:'2027-08-28'}),{status:200});}) as typeof fetch};
+ // jsdom começa com a aba oculta (document.hidden=true); a consulta só roda com a aba visível, como na produção.
+ Object.defineProperty(document,'hidden',{value:false,configurable:true});
+ const host=document.createElement('div');document.body.appendChild(host);const r2=createRoot(host);
+ try{
+ await act(async()=>{r2.render(React.createElement(PositionForm,{b3:fake,onSave:()=>{},onCancel:()=>{},initial:{id:'p',item:'',previsto:0,real:0,investment:{assetClass:'stock',ticker:'TAEE11'}}}));});
+ assert.match(host.textContent!,/Consultando datas de proventos na B3…|Selecione/);
+ for(let i=0;i<80&&!/data-com/.test(host.textContent!);i++)await act(async()=>{await new Promise(r=>setTimeout(r,25));});
+ assert.match(host.textContent!,/B3 · Última data-base \(data-com\): 28\/08\/2027/);
+ assert.equal(calls.length,1);assert.deepEqual(calls[0].body,{ticker:'TAEE11',assetClass:'stock'});assert.equal(calls[0].headers.Authorization,'Bearer token-falso');assert.equal(calls[0].headers.apikey,'chave-falsa');
+ }finally{await act(async()=>r2.unmount());host.remove();}
 });
 
 test('correções M4 e M6 da T-0014: rótulos do gráfico fora do círculo central; janela de senha com um só botão de fechar',async()=>{

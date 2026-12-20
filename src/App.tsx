@@ -17,6 +17,8 @@ import FinancialForecast from "./components/FinancialForecast";
 import BizMonthView from "./components/BizMonthView";
 import BizDashboardAnual from "./components/BizDashboardAnual";
 import Overview from "./components/Overview";
+import Patrimonio from "./components/patrimonio/Patrimonio";
+import { validatePortfolioData, type PortfolioData } from "./lib/portfolio";
 import QuickEntryDialog, { type QuickEntryInput } from "./components/QuickEntryDialog";
 import Dialog from "./components/shell/Dialog";
 import MainNav from "./components/shell/MainNav";
@@ -30,10 +32,9 @@ type Env = "pessoal" | "empresarial";
 type Modal = null | "actions" | "data" | "search" | "notifications";
 type Props = { username?: string; onLock?: () => void; onSecurity?: () => void; onAdmin?: () => void };
 
-// Seções que já existem nesta base. Patrimônio (T-0015) e Cartões (T-0016) entram quando forem implementados;
-// até lá, "investments" abre o mês de referência (onde ficam os saldos de investimento) e "cards" é ignorado.
-const AVAILABLE_SECTIONS = new Set<Section>(["overview", "months", "audit"]);
-const available = (view: string) => view !== "investments" && view !== "cards";
+// Seções que já existem nesta base. Cartões (T-0016) entra quando for implementado; até lá, "cards" é ignorado.
+const AVAILABLE_SECTIONS = new Set<Section>(["overview", "months", "investments", "audit"]);
+const available = (view: string) => view !== "cards";
 
 // Casca da produção web (25/10): cabeçalho com saudação, seções principais, busca, notificações,
 // ocultar valores, barra de contexto (ano, mês de referência, ambiente), avisos, trilho de meses,
@@ -58,6 +59,8 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
     return value;
   });
   const [read, setRead] = useState<string[]>([]);
+  // Mês aberto no Patrimônio (a produção abre no mês de referência ou no mês de onde veio).
+  const [investMonth, setInvestMonth] = useState<string>();
 
   const slots = calendarSlots(state.entries.map((e) => e.row.month_key));
   const find = (table: string, key: string) => state.entries.find((e) => e.table === table && e.row.month_key === key)?.row;
@@ -87,6 +90,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
     const month = allMonths.find((m) => m.month_key === key);
     if (!month) throw Error("Crie o calendário deste mês antes de salvar.");
     if (state.entries.some((e) => e.table === "months" && e.row.month_key === key && e.conflict !== undefined)) throw Error("Resolva o conflito deste mês em Dados e sincronização.");
+    validatePortfolioData(data as PortfolioData);
     if (!(await state.save("months", { month_key: key, label: month.label, year: month.year, active: month.active, data }))) throw Error("A alteração não foi salva. Confira o painel de dados.");
   };
   const handleDataChange = (key: string, data: MonthData) => { saveMonth(key, data).catch((e: Error) => state.setError(e.message)); };
@@ -110,7 +114,10 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
     else if (target === "months" || !available(target)) {
       destination = reference?.month_key ?? "dashboard";
       if (reference) openMonth(reference.month_key);
-    } else setView(target);
+    } else {
+      if (target === "investments") setInvestMonth(reference?.month_key);
+      setView(target);
+    }
     window.history.replaceState(null, "", "#" + hashForView(destination));
     setModal(null);
   };
@@ -254,14 +261,17 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
           {env === "pessoal" ? (
             view === "overview" ? (
               <Overview month={reference} months={allMonths} username={displayName ?? ""} state={state} masked={masked} onMask={toggleMask} onOpen={open} onRegister={setRegister} onMore={() => setModal("actions")} />
+            ) : view === "investments" ? (
+              <Patrimonio key={investMonth ?? reference.month_key} months={allMonths} initialMonth={investMonth ?? reference.month_key} busy={saving} conflict={state.entries.some((e) => e.table === "months" && e.conflict !== undefined)} onSave={saveMonth} />
             ) : view === "audit" ? (
               <FinancialForecast key={year} months={months} onSave={handleDataChange} />
             ) : view === "dashboard" ? (
-              <DashboardAnual months={months} />
+              <DashboardAnual months={months} onOpenInvestments={() => open("investments")} />
             ) : activeMonth ? (
               <MonthView
                 monthLabel={`${activeMonth.label} de ${year}`}
                 onOpenForecast={() => open("audit")}
+                onOpenInvestments={() => { setInvestMonth(activeMonth.month_key); setView("investments"); }}
                 monthKey={activeMonth.month_key}
                 previous={allMonths.find((m) => monthIndex(m.month_key) === monthIndex(activeMonth.month_key) - 1)}
                 data={activeMonth.data}

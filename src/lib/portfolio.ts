@@ -374,9 +374,10 @@ export function validatePortfolioData(data: PortfolioData): void {
 }
 
 /** Validação extra do backup (produção): dados de investimento e valorInicial/rendimentoMensal numéricos. */
-export function validateBackupInvestments(backup: { tables?: { months?: { data?: unknown }[] } }): void {
-  for (const row of backup.tables?.months ?? []) {
-    const data = row?.data as PortfolioData | undefined;
+export function validateBackupInvestments(backup: unknown): void {
+  const rows = (backup as { tables?: { months?: unknown } } | null)?.tables?.months;
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const data = (row as { data?: unknown } | null)?.data as PortfolioData | undefined;
     if (!data || !Object.keys(data).length || !Array.isArray(data.investRF) || !Array.isArray(data.investRV)) continue;
     validatePortfolioData(data);
     for (const block of ["entradas", "saidasFixos", "saidasVariaveis", "parcelamentos", "investRF", "investRV"] as const) {

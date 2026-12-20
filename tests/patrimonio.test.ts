@@ -174,3 +174,36 @@ test('validações de gravação e de backup: caixa, duplicados, movimentos, pro
  assert.throws(()=>validateBackupInvestments(backup({...empty(),investRF:[{id:'c',item:'C',previsto:0,real:1,valorInicial:'1'}]})),/Lançamentos pessoais inválidos\./);
  assert.throws(()=>validateBackupInvestments(backup({...empty(),investmentCash:Number.NaN})),/Caixa de investimentos inválido\./);
 });
+
+// B3: o cliente fala com um servidor HTTP falso local (127.0.0.1). Nem o Supabase nem a função real são chamados.
+import {createServer} from 'node:http';
+import {queryB3,canQueryB3,B3_TICKER,type B3Transport} from '../src/lib/b3';
+
+test('cliente B3: contrato da valorum-b3 contra servidor falso, validação da resposta e erros',async()=>{
+ const seen:any[]=[];let reply:(body:any)=>[number,unknown]=(b)=>[200,{ticker:b.ticker,source:'B3',events:[],fetchedAt:'2027-09-10T12:00:00Z',latestDataCom:'2027-08-28'}];
+ const server=createServer((req,res)=>{let raw='';req.on('data',c=>raw+=c);req.on('end',()=>{const body=JSON.parse(raw);seen.push({method:req.method,url:req.url,headers:req.headers,body});const [status,out]=reply(body);res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(out));});});
+ await new Promise<void>(r=>server.listen(0,'127.0.0.1',()=>r()));
+ const port=(server.address() as any).port;
+ const transport:B3Transport={endpoint:`http://127.0.0.1:${port}/functions/v1/valorum-b3`,apiKey:'chave-falsa',accessToken:async()=>'token-falso'};
+ try{
+  const ok=await queryB3('TAEE11','stock',transport);
+  assert.equal(ok.latestDataCom,'2027-08-28');
+  assert.equal(seen[0].method,'POST');assert.equal(seen[0].url,'/functions/v1/valorum-b3');
+  assert.equal(seen[0].headers.authorization,'Bearer token-falso');assert.equal(seen[0].headers.apikey,'chave-falsa');
+  assert.deepEqual(seen[0].body,{ticker:'TAEE11',assetClass:'stock'});
+  reply=()=>[503,{}];
+  await assert.rejects(queryB3('TAEE11','stock',transport),/B3 indisponível no momento\./);
+  reply=(b)=>[200,{ticker:b.ticker,source:'OUTRA',events:[],fetchedAt:'x'}];
+  await assert.rejects(queryB3('TAEE11','stock',transport),/Resposta B3 inválida\./);
+  reply=()=>[200,{ticker:'BBSE3',source:'B3',events:[],fetchedAt:'x'}];
+  await assert.rejects(queryB3('TAEE11','stock',transport),/Resposta B3 inválida\./);
+  reply=(b)=>[200,{ticker:b.ticker,source:'B3',fetchedAt:'x'}];
+  await assert.rejects(queryB3('HGLG11','fii',transport),/Resposta B3 inválida\./);
+  const calls=seen.length;
+  await assert.rejects(queryB3('TAEE11','stock',{...transport,accessToken:async()=>null}),/Entre com internet para consultar a B3\./);
+  assert.equal(seen.length,calls,'sem sessão não chama o servidor');
+ }finally{server.close();}
+ assert.equal(canQueryB3('TAEE11','stock'),true);assert.equal(canQueryB3('HGLG11','fii'),true);
+ assert.equal(canQueryB3('TAEE11','fixed'),false);assert.equal(canQueryB3('ABC3','stock'),false);assert.equal(canQueryB3(undefined,'stock'),false);
+ assert.ok(B3_TICKER.test('ISAE4'));assert.ok(!B3_TICKER.test('BTLG12'));
+});
