@@ -536,4 +536,28 @@ await test('[N1] tela de bloqueio oferece "Continuar sem sincronizar" e "Tentar 
  assert.match(html,/Continuar sem sincronizar/);assert.match(html,/Tentar de novo/);assert.match(html,/código de recuperação/);
 });
 
+await test('[N2] restaurar a chave num aparelho que nunca sincronizou não reabre a janela de migração se a nuvem já está toda cifrada',async()=>{
+ const device=await freshDevice();const srv=fakeServer();
+ srv.s.failUpdate=true; // a criação não chega à conta: o aparelho fica com a cópia local e sem migrationDone
+ await assert.rejects(establishKeyring(srv.client,srv.listDocs,srv.user(),'senha-1'),(e:unknown)=>e instanceof Error&&e.message===flow.SAVE_ERROR);
+ const myKey=await openWithPassword((await e2eeLocal()).keyring!,USER,'senha-1');srv.s.failUpdate=false;
+ assert.notEqual((await e2eeLocal()).migrationDone,true,'este aparelho nunca concluiu uma sincronização');
+ // A nuvem só tem documentos cifrados (abertos pela chave deste aparelho) e a conta perdeu keyring e estado.
+ srv.s.docs.set('months/2026-02',{payload:await sealedDoc(myKey,'months','2026-02',{renda:3}),month_key:'2026-02',updated_at:'2026-02-02T00:00:00Z'});
+ await unlock(device.email,'senha-1',device);
+ assert.deepEqual(await resolveKeyringAtLogin(srv.client,srv.listDocs,srv.user(),'senha-1'),{kind:'restore',reason:'missing'});
+ await restoreLocalKeyring(srv.client,srv.listDocs,srv.user(),'senha-1');
+ assert.equal(await openMigrationState(dataKey()!,USER,srv.s.metadata.valorum_e2ee_state),false,'estado gravado com a janela FECHADA');
+ assert.equal(legacyAllowed(),false);
+ // Com uma linha ainda em texto claro na nuvem, a janela continua aberta (migração não terminou).
+ const device2=await freshDevice();const srv2=fakeServer();srv2.s.failUpdate=true;
+ await assert.rejects(establishKeyring(srv2.client,srv2.listDocs,srv2.user(),'senha-1'));
+ const key2=await openWithPassword((await e2eeLocal()).keyring!,USER,'senha-1');srv2.s.failUpdate=false;
+ srv2.s.docs.set('months/2026-02',{payload:await sealedDoc(key2,'months','2026-02',{renda:3}),month_key:'2026-02',updated_at:'2026-02-02T00:00:00Z'});
+ srv2.s.docs.set('months/2026-03',{payload:{month_key:'2026-03',data:{renda:4}},month_key:'2026-03',updated_at:'2026-03-02T00:00:00Z'});
+ await unlock(device2.email,'senha-1',device2);
+ await restoreLocalKeyring(srv2.client,srv2.listDocs,srv2.user(),'senha-1');
+ assert.equal(await openMigrationState(dataKey()!,USER,srv2.s.metadata.valorum_e2ee_state),true,'ainda há linha legada: janela aberta');
+});
+
 export type {Keyring};

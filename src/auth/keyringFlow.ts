@@ -218,14 +218,21 @@ export async function restoreLocalKeyring(client: KeyringClient, listDocs: Docum
   if (!local.keyring) throw Error('Este aparelho não tem cópia da chave de criptografia.');
   const secret: KeySecret = recoveryCode ? {recoveryCode} : {password};
   const key = await openWithSecret(local.keyring, user.id, secret);
-  if (!(await allDocumentsOpen(key, user.id, await listDocs(user.id)))) throw Error('A cópia da chave deste aparelho não abre todos os dados cifrados da nuvem. Nada foi alterado; contate o suporte.');
+  const docs = await listDocs(user.id);
+  if (!(await allDocumentsOpen(key, user.id, docs))) throw Error('A cópia da chave deste aparelho não abre todos os dados cifrados da nuvem. Nada foi alterado; contate o suporte.');
   const keyring = recoveryCode ? await rewrapPassword(local.keyring, user.id, secret, password) : local.keyring;
   // Estado da migração: mantém o da conta se abrir com esta chave; senão grava um novo a partir da marca local.
   const data: Record<string, unknown> = {valorum_keyring: keyring};
   const stateValue = user.user_metadata?.valorum_e2ee_state;
   let legacy: boolean | undefined;
   if (stateValue !== undefined && stateValue !== null) { try { legacy = await openMigrationState(key, user.id, stateValue); } catch { legacy = undefined; } }
-  if (legacy === undefined) { legacy = !local.migrationDone; data.valorum_e2ee_state = await sealMigrationState(key, user.id, legacy); }
+  if (legacy === undefined) {
+    // N2: se a nuvem já tem documento cifrado e nenhum em texto claro, a migração da conta acabou:
+    // grava a janela FECHADA, mesmo que este aparelho nunca tenha concluído uma sincronização.
+    const migratedInCloud = docs.some(d => isEncryptedDocument(d.payload)) && !docs.some(d => !isEncryptedDocument(d.payload));
+    legacy = !migratedInCloud && !local.migrationDone;
+    data.valorum_e2ee_state = await sealMigrationState(key, user.id, legacy);
+  }
   await save(client, data);
   if (!(await confirmStored(client, user.id, keyring)).same) throw Error(SAVE_ERROR);
   attachDataKey(key, user.id, legacy);
