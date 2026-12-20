@@ -10,6 +10,10 @@ export interface LineItem {
   totalParcelas?: number;
   pctCarteira?: number;
   pago?: boolean;
+  // Cartões (produção 25/10): vínculo da compra parcelada com um cartão cadastrado.
+  cardId?: string;
+  cardPurchase?: boolean;
+  recordedOn?: string;
 }
 
 export interface ParcelamentoItem extends LineItem {
@@ -32,6 +36,7 @@ export interface MonthData {
   parcelamentos: LineItem[];
   investRF: LineItem[];
   investRV: LineItem[];
+  creditCards?: import("./cards").CreditCard[];
 }
 
 export interface MonthRecord {

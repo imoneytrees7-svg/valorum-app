@@ -3,8 +3,23 @@ import {defaultDataForMonth,type MonthRecord,type LineItem} from './types';
 const ordinal=(key:string)=>{const m=calendarMonth(key);return m?m.year*12+m.month-1:0;};
 const count=(row:LineItem)=>Math.max(0,Math.min(600,Math.trunc(row.parcelasRestantes||0)));
 const name=(row:LineItem)=>row.item.trim().toLocaleLowerCase('pt-BR');
+const onCard=(row:LineItem)=>!!row.cardPurchase||!!row.cardId;
+/**
+ * Compatibilidade com dados da produção: compras no cartão com parcelas gravadas em Custos variáveis
+ * (ou já marcadas com série "variable:") passam para Compras parceladas como compra no cartão.
+ */
+export function moveCardInstallments(input:MonthRecord[]):MonthRecord[]{
+ return input.map(m=>{
+  const moving=m.data.saidasVariaveis.filter(r=>(!!r.cardId&&count(r)>0)||r.installmentSeries?.startsWith('variable:'));
+  if(!moving.length)return m;
+  const parcelamentos=[...m.data.parcelamentos];
+  for(const row of moving)if(!parcelamentos.some(p=>p.id===row.id||(p.installmentSeries&&p.installmentSeries===row.installmentSeries)))parcelamentos.push({...row,cardPurchase:true,installmentSeries:row.installmentSeries??`variable:${m.month_key}:${row.id}`});
+  return {...m,data:{...m.data,saidasVariaveis:m.data.saidasVariaveis.filter(r=>!moving.includes(r)),parcelamentos}};
+ });
+}
 /** Forecasts are derived from saved anchors; never copy paid/actual amounts forward. */
-export function projectInstallments(input:MonthRecord[]):MonthRecord[]{
+export function projectInstallments(records:MonthRecord[]):MonthRecord[]{
+ const input=moveCardInstallments(records);
  const byDate=new Map(input.map(m=>[ordinal(m.month_key),{...m,data:{...m.data,parcelamentos:[...m.data.parcelamentos]}}]));
  for(const m of input)for(const row of m.data.parcelamentos){
   if(row.installmentGenerated)continue;
@@ -27,7 +42,8 @@ export function projectInstallments(input:MonthRecord[]):MonthRecord[]{
   for(const row of manual){
    const key=row.installmentSeries??`${m.month_key}:${row.id}`;
    // Existing manual entries take precedence over inferred copies with the same description.
-   for(const [id,a] of active)if(id===key||(name(row)&&name(row)===name(a.row)))active.delete(id);
+   // Compras no cartão só se substituem pela própria série: duas compras "Mercado" em cartões convivem.
+   for(const [id,a] of active)if(id===key||(!onCard(row)&&!onCard(a.row)&&name(row)&&name(row)===name(a.row)))active.delete(id);
    if(count(row)>0)active.set(key,{row:{...row,installmentSeries:key},start:n});
   }
   const copies:LineItem[]=[];
@@ -36,9 +52,13 @@ export function projectInstallments(input:MonthRecord[]):MonthRecord[]{
    if(remaining<=0){active.delete(key);continue;}
    if(a.start===n)continue;
    const saved=stored.find(r=>r.installmentGenerated&&r.installmentSeries===key);
-   copies.push({...a.row,id:`installment:${key}:${m.month_key}`,installmentSeries:key,installmentGenerated:true,parcelasRestantes:remaining,parcelaAtual:(a.row.parcelaAtual||0)+(n-a.start),real:saved?.real??0,pago:saved?.pago??false});
+   // Parcela no cartão: o valor vai para Previsto (fatura). Compra no cartão com Real (cardPurchase) repete o Real,
+   // salvo se a cópia já foi marcada como paga com outro valor.
+   const previsto=a.row.previsto||(a.row.cardId?a.row.real:0);
+   const real=a.row.cardPurchase?(saved?.pago?saved.real:a.row.real):saved?.real??0;
+   copies.push({...a.row,id:`installment:${key}:${m.month_key}`,installmentSeries:key,installmentGenerated:true,parcelasRestantes:remaining,parcelaAtual:(a.row.parcelaAtual||0)+(n-a.start),previsto,real,pago:saved?.pago??false});
   }
-  const recorded=stored.filter(r=>r.installmentGenerated&&(r.real!==0||r.pago)&&!copies.some(c=>c.installmentSeries===r.installmentSeries));
+  const recorded=stored.filter(r=>r.installmentGenerated&&(r.pago||(!r.cardPurchase&&r.real!==0))&&!copies.some(c=>c.installmentSeries===r.installmentSeries));
   return {...m,data:{...m.data,parcelamentos:[...manual,...copies,...recorded]}};
  });
 }
