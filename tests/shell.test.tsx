@@ -112,4 +112,15 @@ test('visão geral: aviso de pagamento pendente e "tudo pago"',()=>{
  setMaskedValues(true);try{assert.doesNotMatch(renderToStaticMarkup(React.createElement(Overview,{...props,month:{...base,data:defaultDataForMonth('2027-09',true)}})),/R\$\u00a0/);}finally{setMaskedValues(false);}
 });
 
+test('gráfico de distribuição da renda e texto do checklist seguem a produção',async()=>{
+ const {default:MonthPieChart}=await import('../src/components/MonthPieChart');
+ const {default:Checklist}=await import('../src/components/Checklist');
+ const {computeSummary}=await import('../src/lib/calc');
+ const data={...defaultDataForMonth('2027-09',true),entradas:[{id:'e',item:'S',previsto:0,real:1000}],saidasFixos:[{id:'f',item:'A',previsto:0,real:300}]};
+ const pie=renderToStaticMarkup(React.createElement(MonthPieChart,{summary:computeSummary(data),monthLabel:'Setembro de 2027'}));
+ assert.match(pie,/role="img" aria-label="Distribuição da renda mensal"/);assert.match(pie,/Renda do mês/);assert.match(pie,/#0C1A2E/);assert.match(pie,/Sobra do mês \(receitas − despesas\)/);
+ const list=renderToStaticMarkup(React.createElement(Checklist,{state:{month_key:'2027-09',paid_self_first:false,lived_three_steps_below:false,reinvested_dividends:false},onChange:()=>{}}));
+ assert.match(list,/Reinvesti todos os dividendos e juros que recebi\?/);assert.doesNotMatch(list,/Reeg/);
+});
+
 test.after(async()=>{await act(async()=>root.unmount());});
