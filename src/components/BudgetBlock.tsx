@@ -3,6 +3,7 @@ import { Plus, Trash2, CheckCircle2 } from "lucide-react";
 import type { LineItem, ParcelamentoItem, InvestimentoItem } from "../lib/types";
 import { uid } from "../lib/types";
 import { fmtBRL } from "../lib/calc";
+import { patchCardInstallment, type CreditCard } from "../lib/cards";
 
 type AnyItem = LineItem & Partial<ParcelamentoItem> & Partial<InvestimentoItem>;
 
@@ -15,6 +16,8 @@ interface Props {
   showPct?: boolean;
   showPago?: boolean;
   totalInvestido?: number;
+  /** Compras parceladas: mostra o seletor de cartão em cada linha (produção 25/10). */
+  cards?: CreditCard[];
 }
 
 const accentMap = {
@@ -34,10 +37,12 @@ export default function BudgetBlock({
   showPct,
   showPago,
   totalInvestido = 0,
+  cards,
 }: Props) {
   const a = accentMap[accent];
 
   const update = (id: string, patch: Partial<AnyItem>) => {
+    if (cards) return onChange(items.map((it) => (it.id === id ? patchCardInstallment(it, patch) : it)));
     onChange(items.map((it) => (it.id === id ? { ...it, ...patch, ...(showParcelas && ('item' in patch || 'previsto' in patch || 'parcelasRestantes' in patch) ? {installmentGenerated:false} : {}) } : it)));
   };
 
@@ -123,6 +128,18 @@ export default function BudgetBlock({
                     placeholder="Descrição..."
                     className={`w-full bg-transparent text-slate-700 text-xs focus:outline-none focus:bg-white border border-transparent focus:border-slate-300 rounded px-1.5 py-1 ${pago ? "line-through" : ""}`}
                   />
+                  {cards && (
+                    <label className="v-expense-card-label">
+                      Cartão
+                      <select aria-label={`Cartão de ${it.item || "nova despesa"}`} value={row.cardId ?? ""} onChange={(e) => update(it.id, { cardId: e.target.value || undefined })}>
+                        <option value="">Sem cartão</option>
+                        {row.cardId && !cards.some((c) => c.id === row.cardId) && <option value={row.cardId}>Cartão não disponível</option>}
+                        {cards.map((c) => (
+                          <option key={c.id} value={c.id} disabled={c.paused && c.id !== row.cardId}>{c.name}{c.paused ? " (pausado)" : ""}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                 </td>
                 <td className="px-2 py-1.5">
                   <input

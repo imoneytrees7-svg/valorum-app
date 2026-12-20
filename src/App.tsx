@@ -18,6 +18,8 @@ import BizMonthView from "./components/BizMonthView";
 import BizDashboardAnual from "./components/BizDashboardAnual";
 import Overview from "./components/Overview";
 import QuickEntryDialog, { type QuickEntryInput } from "./components/QuickEntryDialog";
+import CardsView from "./components/cards/CardsView";
+import { cardsForMonth, isActiveCard, validateCards } from "./lib/cards";
 import Dialog from "./components/shell/Dialog";
 import MainNav from "./components/shell/MainNav";
 import AppLoader from "./components/shell/AppLoader";
@@ -30,10 +32,10 @@ type Env = "pessoal" | "empresarial";
 type Modal = null | "actions" | "data" | "search" | "notifications";
 type Props = { username?: string; onLock?: () => void; onSecurity?: () => void; onAdmin?: () => void };
 
-// Seções que já existem nesta base. Patrimônio (T-0015) e Cartões (T-0016) entram quando forem implementados;
-// até lá, "investments" abre o mês de referência (onde ficam os saldos de investimento) e "cards" é ignorado.
-const AVAILABLE_SECTIONS = new Set<Section>(["overview", "months", "audit"]);
-const available = (view: string) => view !== "investments" && view !== "cards";
+// Seções que já existem nesta base. Patrimônio (T-0015) entra quando for implementado;
+// até lá, "investments" abre o mês de referência (onde ficam os saldos de investimento).
+const AVAILABLE_SECTIONS = new Set<Section>(["overview", "months", "cards", "audit"]);
+const available = (view: string) => view !== "investments";
 
 // Casca da produção web (25/10): cabeçalho com saudação, seções principais, busca, notificações,
 // ocultar valores, barra de contexto (ano, mês de referência, ambiente), avisos, trilho de meses,
@@ -50,6 +52,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   const [modal, setModal] = useState<Modal>(null);
   const [query, setQuery] = useState("");
   const [register, setRegister] = useState<QuickKind | null>(null);
+  const [registerCard, setRegisterCard] = useState<string>();
   const [toast, setToast] = useState("");
   const [undo, setUndo] = useState<{ key: string; block: QuickBlock; id: string } | null>(null);
   const [masked, setMasked] = useState(() => {
@@ -86,6 +89,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   const saveMonth = async (key: string, data: MonthData) => {
     const month = allMonths.find((m) => m.month_key === key);
     if (!month) throw Error("Crie o calendário deste mês antes de salvar.");
+    if (data.creditCards !== undefined) validateCards(data.creditCards);
     if (state.entries.some((e) => e.table === "months" && e.row.month_key === key && e.conflict !== undefined)) throw Error("Resolva o conflito deste mês em Dados e sincronização.");
     if (!(await state.save("months", { month_key: key, label: month.label, year: month.year, active: month.active, data }))) throw Error("A alteração não foi salva. Confira o painel de dados.");
   };
@@ -144,7 +148,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   // Botão voltar do Android (useNative dispara valorum:back): fecha a janela aberta ou volta à visão geral.
   const backRef = useRef<() => void>(() => {});
   backRef.current = () => {
-    if (register) setRegister(null);
+    if (register) { setRegister(null); setRegisterCard(undefined); }
     else if (modal) setModal(null);
     else { setView("overview"); setBizView("biz_dashboard"); window.history.replaceState(null, "", "#dashboard"); window.scrollTo({ top: 0 }); }
   };
@@ -173,12 +177,16 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   const hasConflict = state.entries.some((e) => e.conflict !== undefined);
   const navItems = (env === "pessoal" ? PERSONAL_SECTIONS : BUSINESS_SECTIONS).filter(([id]) => AVAILABLE_SECTIONS.has(id));
   const displayName = username ?? user.username ?? undefined;
+  // Cartões vigentes no mês de referência (lista do mês ou a anterior mais recente), como na produção.
+  const cards = cardsForMonth(allMonths, reference.month_key);
+  const closeRegister = () => { setRegister(null); setRegisterCard(undefined); };
 
   const submitQuick = async (input: QuickEntryInput) => {
     const target = monthForDate(allMonths, input.date);
     if (!target) throw Error("Crie o calendário do mês escolhido antes de registrar.");
+    if (input.cardId && !isActiveCard(cards, input.cardId)) throw Error("Selecione um cartão ativo.");
     const result = addQuickEntry(target.data, { ...input, id: crypto.randomUUID(), kind: register! });
-    await saveMonth(target.month_key, result.data);
+    await saveMonth(target.month_key, { ...result.data, ...(input.cardId ? { creditCards: cards } : {}) });
     setUndo({ key: target.month_key, block: result.block, id: result.id });
     setToast(register === "income" ? "Receita registrada." : "Despesa registrada.");
   };
@@ -254,6 +262,8 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
           {env === "pessoal" ? (
             view === "overview" ? (
               <Overview month={reference} months={allMonths} username={displayName ?? ""} state={state} masked={masked} onMask={toggleMask} onOpen={open} onRegister={setRegister} onMore={() => setModal("actions")} />
+            ) : view === "cards" ? (
+              <CardsView key={reference.month_key} data={reference.data} cards={cards} monthLabel={reference.label} onSave={(d) => saveMonth(reference.month_key, d)} onRegister={(id) => { setRegisterCard(id); setRegister("expense"); }} />
             ) : view === "audit" ? (
               <FinancialForecast key={year} months={months} onSave={handleDataChange} />
             ) : view === "dashboard" ? (
@@ -270,6 +280,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
                 onChecklistChange={(c) => handleChecklistChange(activeMonth.month_key, c)}
                 saving={saving}
                 lastSavedAt={lastSavedAt}
+                cards={cards}
               />
             ) : null
           ) : section === "months" && activeBizMonth ? (
@@ -363,7 +374,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
           </div>
         </Dialog>
       )}
-      {register && <QuickEntryDialog kind={register} defaultDate={defaultEntryDate(reference.month_key, now)} onClose={() => setRegister(null)} onSubmit={submitQuick} />}
+      {register && <QuickEntryDialog kind={register} defaultDate={defaultEntryDate(reference.month_key, now)} cards={cards} initialCardId={registerCard} cardPurchase={!!registerCard} onClose={closeRegister} onSubmit={submitQuick} />}
       {toast && (
         <div className="v-toast" role="status">
           <Check size={18} />
