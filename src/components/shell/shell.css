@@ -1,6 +1,5 @@
 /* Casca "v-*" da produção web 25/10, reescrita para esta base (a folha de estilos da produção não
    faz parte da referência; cores e nomes de classe seguem o bundle). Mobile primeiro. */
-:root:root{--mobile-bottom:0px}
 .v-app{--v-navy:#0C1A2E;--v-gold:#C9A35A;--v-ink:#1B2433;--v-muted:#5E6675;--v-line:#E6E2D8;--v-paper:#F6F4EF;min-height:100vh;min-height:100dvh;background:var(--v-paper);color:var(--v-ink)}
 .v-sheet{max-width:1280px;margin:0 auto;padding:12px;display:flex;flex-direction:column;gap:12px}
 .v-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
