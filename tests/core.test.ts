@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptRemote, allEntries, edit, allHistory, importBackup, validateBackup, resolveConflict, type Backup, type Row } from '../src/offline/store';
+import { acceptRemote, allEntries, edit, allHistory, importBackup, validateBackup, validateImport, resolveConflict, type Backup, type Row } from '../src/offline/store';
 import { syncOne } from '../src/offline/sync';
 import { computeSummary } from '../src/lib/calc';
 import seed from './fixture';
@@ -55,6 +55,15 @@ await test('zero linhas atualizadas não informa sucesso',async()=>{
 });
 await test('backup inválido é rejeitado sem alterar registros',async()=>{
  const before=await allEntries();assert.throws(()=>validateBackup({schemaVersion:1,tables:{months:[]}}));assert.deepEqual(await allEntries(),before);
+});
+await test('importBackup valida cartões e investimentos do backup em qualquer caminho (T-0021)',async()=>{
+ const before=await allEntries();
+ const withMonth=(data:unknown)=>({...fixture,tables:{...fixture.tables,months:[{month_key:'2027-03',data}]}});
+ const base={entradas:[],saidasFixos:[],saidasVariaveis:[],parcelamentos:[],investRF:[],investRV:[]};
+ await assert.rejects(importBackup(withMonth({...base,creditCards:'x'}) as Backup),/Cartões inválidos/);
+ await assert.rejects(importBackup(withMonth({...base,investmentCash:Number.NaN}) as Backup));
+ assert.throws(()=>validateImport(withMonth({...base,creditCards:'x'})),/Cartões inválidos/);
+ assert.deepEqual(await allEntries(),before,'nada gravado');
 });
 await test('restauração de backup mantém cópia anterior e fila pendente',async()=>{
  const backup={...fixture,tables:{...fixture.tables,months:[{month_key:'teste',data:{}}]}};const count=(await allHistory()).length;

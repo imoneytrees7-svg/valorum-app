@@ -6,6 +6,8 @@ export type Entry = { key: string; table: Table; row: Row; base: Row | null; dir
 export type History = { id?: number; key: string; row: Row; at: string; reason: string };
 export type Backup = { schemaVersion: number; source: string; exportedAt?: string; tables: Record<Table, Row[]>; entries?: Entry[]; history?: History[] };
 import {readVault,mutateVault} from '../auth/vault';
+import {validateBackupCards} from '../lib/cards';
+import {validateBackupInvestments} from '../lib/portfolio';
 const now = () => new Date().toISOString();
 export const entryKey = (table: Table, month: string) => `${table}/${month}`;
 export function payload(table: Table, row: Row | null): unknown {
@@ -59,5 +61,9 @@ export function validateBackup(value: unknown): asserts value is Backup {
   }
 }
 
-export async function importBackup(b:Backup){validateBackup(b);await mutateVault(s=>{for(const table of TABLES)for(const row of b.tables[table]){const key=entryKey(table,row.month_key),i=s.entries.findIndex(e=>e.key===key),old=s.entries[i];if(old)s.history.push({id:s.history.length+1,key,row:old.row,at:now(),reason:'Antes de importar backup'});const next:Entry={key,table,row,base:old?.base??null,dirty:true,revision:(old?.revision??0)+1,changedAt:now()};if(i<0)s.entries.push(next);else s.entries[i]=next;}});}
+// T-0021 (T-0016): validação completa do backup — formato, investimentos (Patrimônio) e cartões — como a produção
+// faz no import do cofre (am → rm/lu). Fica aqui para valer em todos os caminhos de importação (painel de dados e
+// importação legada do admin); o painel também a chama antes de pedir confirmação.
+export function validateImport(value:unknown):asserts value is Backup{validateBackup(value);validateBackupInvestments(value);validateBackupCards(value as Backup);}
+export async function importBackup(b:Backup){validateImport(b);await mutateVault(s=>{for(const table of TABLES)for(const row of b.tables[table]){const key=entryKey(table,row.month_key),i=s.entries.findIndex(e=>e.key===key),old=s.entries[i];if(old)s.history.push({id:s.history.length+1,key,row:old.row,at:now(),reason:'Antes de importar backup'});const next:Entry={key,table,row,base:old?.base??null,dirty:true,revision:(old?.revision??0)+1,changedAt:now()};if(i<0)s.entries.push(next);else s.entries[i]=next;}});}
 export async function createCalendar(year:number,fromMonth=1){if(!Number.isInteger(year)||year<2026||year>9999)throw Error('Ano inválido.');await mutateVault(s=>{for(let month=fromMonth;month<=12;month++){const monthKey=`${year}-${String(month).padStart(2,'0')}`,meta=calendarMonth(monthKey)!;for(const table of ['months','biz_months'] as const){const key=entryKey(table,monthKey);if(!s.entries.some(e=>e.key===key))s.entries.push({key,table,row:{month_key:monthKey,label:meta.label,year,data:{},...(table==='months'?{active:true}:{})},base:null,dirty:true,revision:1,changedAt:now()});}}});}

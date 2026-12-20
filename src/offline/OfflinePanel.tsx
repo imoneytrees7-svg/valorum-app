@@ -1,12 +1,10 @@
 import BackupTransfer, {downloadJson as download} from './BackupTransfer';
 import { useEffect, useState } from 'react';
 import { RefreshCw, History as HistoryIcon, WifiOff, ShieldCheck } from 'lucide-react';
-import { type Backup, type Entry, type History, TABLES, allEntries, allHistory, importBackup, validateBackup, edit, resolveConflict } from './store';
-import { validateBackupCards } from '../lib/cards';
+import { type Backup, type Entry, type History, TABLES, allEntries, allHistory, importBackup, validateImport, edit, resolveConflict } from './store';
 import { source } from './sync';
 import { RevisionReconcilePrompt } from './RevisionReconcile';
 import {account} from '../auth/vault';
-import {validateBackupInvestments} from '../lib/portfolio';
 import type { useOffline } from './useOffline';
 type State=ReturnType<typeof useOffline>;
 type InstallEvent=Event & { prompt:()=>Promise<void>; userChoice:Promise<{outcome:string}> };
@@ -40,7 +38,7 @@ export default function OfflinePanel({state}:{state:State}){
     <p className="mt-2 text-[11px] text-slate-400">A cópia local é criptografada neste navegador. O backup padrão é protegido por uma senha escolhida na exportação. Exporte backups antes de limpar os dados do navegador ou trocar de dispositivo.</p>
     {notice&&<p className="mt-2 text-xs text-blue-700" role="status">{notice}</p>}
     {state.error&&<p className="mt-3 rounded bg-rose-50 p-3 text-xs text-rose-800" role="alert">{state.error}</p>}
-    <BackupTransfer disabled={!state.ready} getBackup={getBackup} onImport={b=>{validateBackup(b);validateBackupInvestments(b);validateBackupCards(b);if((b as Backup & {ownerId?:string}).ownerId && (b as Backup & {ownerId?:string}).ownerId!==account().user_id)throw Error('Este backup pertence a outra conta.');setImported(b);}}/>
+    <BackupTransfer disabled={!state.ready} getBackup={getBackup} onImport={b=>{validateImport(b);if((b as Backup & {ownerId?:string}).ownerId && (b as Backup & {ownerId?:string}).ownerId!==account().user_id)throw Error('Este backup pertence a outra conta.');setImported(b);}}/>
     <details className="mt-3 text-xs"><summary>Exportação legível (avançado)</summary><p>Arquivos JSON legíveis expõem seus dados a quem tiver acesso ao arquivo.</p><button className="offline-btn" onClick={()=>{if(confirm('Exportar dados financeiros sem criptografia? Qualquer pessoa com este arquivo poderá lê-los.'))void protect(async()=>download(await getBackup(),`valorum-backup-legivel-${new Date().toISOString().slice(0,10)}.json`));}}>Exportar JSON sem criptografia</button></details>
     {imported&&<div className="mt-4 rounded-lg bg-amber-50 p-4 text-sm"><p>Restaurar {TABLES.reduce((n,t)=>n+imported.tables[t].length,0)} registros deste backup? Os valores atuais serão guardados no histórico local. A sincronização ficará pausada para você revisar.</p><div className="mt-3 flex gap-3"><button className="offline-btn" onClick={()=>void protect(async()=>{state.toggleAuto(false);await importBackup(imported);setImported(null);setNotice('Backup importado. Revise antes de reativar a sincronização.');})}>Restaurar cópia local</button><button onClick={()=>setImported(null)}>Cancelar</button></div></div>}
     {state.rollback&&<RevisionReconcilePrompt key={`${state.rollback.table}/${state.rollback.monthKey}/${state.rollback.rev}/${state.rollback.known}`} rollback={state.rollback} localChangedAt={state.entries.find(e=>e.table===state.rollback!.table&&e.row.month_key===state.rollback!.monthKey)?.changedAt} onKeep={async()=>{await state.reconcile('keep');setNotice('Versão deste aparelho mantida e gravada na nuvem como revisão nova.');}} onAccept={async typed=>{await state.reconcile('cloud',typed);setNotice('Versão da nuvem aceita. A versão anterior deste aparelho ficou no histórico.');}}/>}
