@@ -591,4 +591,41 @@ await test('[N4] tela do código de recuperação diz que a mesma senha do login
  assert.ok(html.includes(note),'texto exibido na tela do código');
 });
 
+// ======================= T-0018: M-A, M-B (reconciliação no app), M-C =======================
+await test('[M-A] "Tentar de novo" relê o usuário: a chave criada por outro aparelho enquanto a tela estava aberta é aberta, não sobrescrita',async()=>{
+ const gate=await import('../src/auth/keyringGate');
+ const scenario=async()=>{
+  await freshDevice();const srv=fakeServer();srv.s.failList=true;
+  const stale=srv.user(); // usuário lido no login: ainda sem keyring
+  const outcome:any=await resolveKeyringAtLogin(srv.client,srv.listDocs,stale,'senha-1');
+  assert.equal(outcome.kind,'blocked');assert.equal(outcome.reason,'unverified');
+  // Outro aparelho cria a chave da conta (ainda sem nenhum documento) enquanto a tela está aberta.
+  const other=await createKeyring(USER,'senha-1');
+  srv.s.metadata={valorum_keyring:other.keyring,valorum_e2ee_state:await sealMigrationState(other.dataKey,USER,true)};
+  srv.s.failList=false;srv.s.calls.length=0;
+  const step=async(user:any)=>(await resolveKeyringAtLogin(srv.client,srv.listDocs,user,'senha-1')).kind!=='ready';
+  return {srv,stale,other,step};
+ };
+ // Controle: com o usuário antigo (comportamento anterior), este aparelho grava outra chave por cima.
+ {const {srv,stale,other,step}=await scenario();
+  assert.equal(await step(stale),true,'cria chave nova e mostra o código');
+  assert.ok(srv.s.calls.some(c=>c.data?.valorum_keyring),'gravou um keyring');
+  assert.notEqual(srv.s.metadata.valorum_keyring.check.ct,other.keyring.check.ct,'a chave do outro aparelho foi substituída');}
+ // Correção: retryBlockedKeyStep relê o usuário (getUser) e abre a chave existente.
+ {const {srv,other,step}=await scenario();
+  let reads=0;const client={auth:{getUser:async()=>{reads++;return srv.client.auth.getUser();}}};
+  let finished=0;
+  await gate.retryBlockedKeyStep(client,USER,step,()=>{finished++;});
+  assert.equal(reads,1,'releu o usuário uma vez');assert.equal(finished,1,'chave pronta: app liberado');
+  assert.equal(srv.s.calls.filter(c=>c.data?.valorum_keyring).length,0,'nenhum keyring gravado');
+  assert.equal(srv.s.metadata.valorum_keyring.check.ct,other.keyring.check.ct,'a chave do outro aparelho continua na conta');
+  assert.ok(await keyMatchesCheck(dataKey()!,USER,other.keyring),'a DEK em memória é a da conta');}
+ // Usuário diferente ou falha ao reler: nada é feito.
+ {let called=0;const step=async()=>{called++;return false;};
+  await assert.rejects(gate.retryBlockedKeyStep({auth:{getUser:async()=>({data:{user:{id:'outro'}},error:null})}},USER,step,()=>{}),(e:unknown)=>e instanceof Error&&e.message===gate.RETRY_USER_ERROR);
+  await assert.rejects(gate.retryBlockedKeyStep({auth:{getUser:async()=>{throw TypeError('offline');}}},USER,step,()=>{}),(e:unknown)=>e instanceof Error&&e.message===gate.RETRY_USER_ERROR);
+  await assert.rejects(gate.retryBlockedKeyStep({auth:{getUser:async()=>({data:{user:null},error:Error('sessão')})}},USER,step,()=>{}),(e:unknown)=>e instanceof Error&&e.message===gate.RETRY_USER_ERROR);
+  assert.equal(called,0,'a etapa de chave não roda sem usuário conferido');}
+});
+
 export type {Keyring};

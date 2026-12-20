@@ -13,6 +13,7 @@ import AccountPanel from './AccountPanel';
 import {consumeInvitationFragment} from './invitationLink';
 import {resolveKeyringAtLogin,repairKeyring,regenerateRecoveryCode,confirmRecoveryCode,restoreLocalKeyring,adoptServerKeyring,KeyringConflict,type AuthUser} from './keyringFlow';
 import {listRemoteDocuments} from '../offline/remoteDocuments';
+import {retryBlockedKeyStep,skipBlockedKeyStep} from './keyringGate';
 import {RecoveryCodeNotice,RecoveryCodePrompt,RecoveryUnconfirmedPrompt,KeyringRestorePrompt,KeyringBlockedPrompt} from './KeyringPanel';
 const initialInvite=consumeInvitationFragment(window.location,window.history);
 export default function AccessGate(){
@@ -50,7 +51,8 @@ export default function AccessGate(){
  if(keyStep)return <main className="access-page"><section className="access-card"><BrandLogo className="valorum-login-logo"/>{
   keyStep.kind==='show'?<RecoveryCodeNotice code={keyStep.code} onDone={()=>{void confirmRecoveryCode().then(()=>finishKeyStep(keyStep.profile),error=>setMessage(error instanceof Error?error.message:'Não foi possível registrar a confirmação.'));}}/>
   :keyStep.kind==='unconfirmed'?<RecoveryUnconfirmedPrompt onGenerate={async()=>{const code=await regenerateRecoveryCode(supabase,password);setPassword('');setKeyStep({kind:'show',code,profile:keyStep.profile});}} onLater={()=>finishKeyStep(keyStep.profile)}/>
-  :keyStep.kind==='blocked'?<KeyringBlockedPrompt message={keyStep.message} onRetry={async()=>{if(!(await keyringStep(keyStep.user,keyStep.profile)))finishKeyStep(keyStep.profile);}} onSkip={()=>finishKeyStep(keyStep.profile)}/>
+  // M-A: "Tentar de novo" relê o usuário (getUser) antes de refazer a etapa de chave; nunca usa o do login.
+  :keyStep.kind==='blocked'?<KeyringBlockedPrompt message={keyStep.message} onRetry={()=>retryBlockedKeyStep(supabase,keyStep.profile.user_id,user=>keyringStep(user,keyStep.profile),()=>finishKeyStep(keyStep.profile))} onSkip={()=>skipBlockedKeyStep(()=>finishKeyStep(keyStep.profile))}/>
   :keyStep.kind==='restore'?<KeyringRestorePrompt reason={keyStep.reason} onRestore={async code=>{await restoreLocalKeyring(supabase,listRemoteDocuments,keyStep.user,password,code);await afterKeyFix(keyStep.profile,keyStep.user);}} onAdopt={async()=>{await adoptServerKeyring(listRemoteDocuments,keyStep.user,password);await afterKeyFix(keyStep.profile,keyStep.user);}} onSkip={()=>finishKeyStep(keyStep.profile)}/>
   :<RecoveryCodePrompt onSubmit={async code=>{try{await repairKeyring(supabase,keyStep.user,{recoveryCode:code},password);}catch(error){if(error instanceof KeyringConflict){setKeyStep({kind:'restore',reason:error.reason,profile:keyStep.profile,user:keyStep.user});return;}throw error;}await afterKeyFix(keyStep.profile,keyStep.user);}} onSkip={()=>finishKeyStep(keyStep.profile)}/>
  }{message&&<p role="status" className="access-message">{message}</p>}</section></main>;
