@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import {encryptDocument,decryptDocument,isEncryptedDocument} from '../src/crypto/docCrypto';
 import {createKeyring,openWithPassword,openWithRecoveryCode,rewrapPassword,rewrapRecovery,keyMatchesCheck,validateKeyring,generateDataKey,generateRecoveryCode,normalizeRecoveryCode,sealMigrationState,openMigrationState,KeyringLocked,type Keyring} from '../src/crypto/keyring';
 import * as keyringModule from '../src/crypto/keyring';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
 import {toBase64} from '../src/crypto/encoding';
 import {E2EE_SYNC} from '../src/crypto/e2eeConfig';
 import type {Row} from '../src/offline/store';
@@ -269,7 +271,8 @@ await test('[C2] sem keyring e com documento cifrado na nuvem: não cria chave, 
  await freshDevice();const srv=fakeServer();
  srv.s.docs.set('months/2026-01',{payload:await sealedDoc(await generateDataKey(),'months','2026-01',{renda:1}),month_key:'2026-01',updated_at:'2026-01-02T00:00:00Z'});
  await assert.rejects(establishKeyring(srv.client,srv.listDocs,srv.user(),'senha-1'),(e:unknown)=>e instanceof Error&&e.message===flow.ENCRYPTED_WITHOUT_KEY);
- await assert.rejects(resolveKeyringAtLogin(srv.client,srv.listDocs,srv.user(),'senha-1'),/há dados cifrados na nuvem/);
+ // N1 (T-0013): o login não é mais bloqueado; a etapa de chave devolve 'blocked' (ver testes [N1]).
+ assert.equal((await resolveKeyringAtLogin(srv.client,srv.listDocs,srv.user(),'senha-1')).kind,'blocked');
  assert.equal(srv.s.calls.length,0,'nenhum updateUser');
  assert.equal(dataKey(),undefined,'nenhuma DEK em memória');
  assert.equal((await e2eeLocal()).keyring,undefined);
@@ -499,6 +502,38 @@ await test('conteúdo cifrado fora do formato {rev,row} é recusado',async()=>{
  await establishKeyring(srv.client,srv.listDocs,srv.user(),'senha-1');
  srv.s.docs.set('months/2026-06',{payload:await encryptDocument(dataKey()!,USER,'months','2026-06',{month_key:'2026-06',data:{}}),month_key:'2026-06',updated_at:'2026-06-01T00:00:00Z'});
  await assert.rejects(synchronize(),/conteúdo inválido \(months\/2026-06\)/);assert.equal(srv.s.writes.length,0);
+});
+
+// ======================= T-0013: ajustes N1-N4 do parecer da rodada 2 =======================
+await test('[N1] conta sem keyring e com documento cifrado: login liberado sem sincronizar, nada criado',async()=>{
+ await freshDevice();const srv=fakeServer();srv.install();
+ srv.s.docs.set('months/2026-01',{payload:await sealedDoc(await generateDataKey(),'months','2026-01',{renda:1}),month_key:'2026-01',updated_at:'2026-01-02T00:00:00Z'});
+ const outcome:any=await resolveKeyringAtLogin(srv.client,srv.listDocs,srv.user(),'senha-1');
+ assert.equal(outcome.kind,'blocked');assert.equal(outcome.reason,'encrypted');
+ assert.equal(outcome.message,(flow as any).BLOCKED_ENCRYPTED);
+ assert.match(outcome.message,/Continuar sem sincronizar/);assert.match(outcome.message,/código de recuperação/);assert.match(outcome.message,/outro aparelho/);
+ assert.equal(srv.s.calls.length,0,'nenhum updateUser (nenhuma chave nova)');
+ assert.equal(dataKey(),undefined);assert.equal((await e2eeLocal()).keyring,undefined);
+ // Uso local continua; a sincronização fica desativada (nada vai para a nuvem).
+ await edit('months',{month_key:'2026-12',data:{renda:2}});
+ await assert.rejects(synchronize(),/não está aberta/);assert.equal(srv.s.writes.length,0);
+});
+
+await test('[N1] falha ao listar a nuvem: login liberado sem sincronizar; ao tentar de novo com a nuvem ok, cria a chave',async()=>{
+ await freshDevice();const srv=fakeServer();srv.s.failList=true;
+ const outcome:any=await resolveKeyringAtLogin(srv.client,srv.listDocs,srv.user(),'senha-1');
+ assert.equal(outcome.kind,'blocked');assert.equal(outcome.reason,'unverified');
+ assert.equal(outcome.message,(flow as any).BLOCKED_UNVERIFIED);assert.match(outcome.message,/Continuar sem sincronizar/);
+ assert.equal(srv.s.calls.length,0);assert.equal(dataKey(),undefined);
+ srv.s.failList=false;
+ assert.equal((await resolveKeyringAtLogin(srv.client,srv.listDocs,srv.user(),'senha-1')).kind,'show');
+});
+
+await test('[N1] tela de bloqueio oferece "Continuar sem sincronizar" e "Tentar de novo"',async()=>{
+ const panel:any=await import('../src/auth/KeyringPanel');
+ assert.equal(typeof panel.KeyringBlockedPrompt,'function','componente KeyringBlockedPrompt existe');
+ const html=renderToStaticMarkup(createElement(panel.KeyringBlockedPrompt,{message:(flow as any).BLOCKED_ENCRYPTED,onRetry:async()=>{},onSkip:()=>{}}));
+ assert.match(html,/Continuar sem sincronizar/);assert.match(html,/Tentar de novo/);assert.match(html,/código de recuperação/);
 });
 
 export type {Keyring};

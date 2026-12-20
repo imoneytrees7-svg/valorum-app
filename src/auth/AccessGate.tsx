@@ -13,12 +13,12 @@ import AccountPanel from './AccountPanel';
 import {consumeInvitationFragment} from './invitationLink';
 import {resolveKeyringAtLogin,repairKeyring,regenerateRecoveryCode,confirmRecoveryCode,restoreLocalKeyring,adoptServerKeyring,KeyringConflict,type AuthUser} from './keyringFlow';
 import {listRemoteDocuments} from '../offline/remoteDocuments';
-import {RecoveryCodeNotice,RecoveryCodePrompt,RecoveryUnconfirmedPrompt,KeyringRestorePrompt} from './KeyringPanel';
+import {RecoveryCodeNotice,RecoveryCodePrompt,RecoveryUnconfirmedPrompt,KeyringRestorePrompt,KeyringBlockedPrompt} from './KeyringPanel';
 const initialInvite=consumeInvitationFragment(window.location,window.history);
 export default function AccessGate(){
  const [profile,setProfile]=useState<Profile|null>(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[username,setUsername]=useState(''),[code,setCode]=useState(initialInvite),[mode,setMode]=useState(initialInvite?'invite':'login'),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[inviteVerified,setInviteVerified]=useState(false),[setup,setSetup]=useState(false),[pending,setPending]=useState(false),[admin,setAdmin]=useState(false),[showPassword,setShowPassword]=useState(false),[security,setSecurity]=useState(false),[recoveryProfile,setRecoveryProfile]=useState<Profile|null>(null),[oldPassword,setOldPassword]=useState('');
  const [recover,setRecover]=useState(false);
- type KeyStep={kind:'show';code:string;profile:Profile}|{kind:'ask'|'unconfirmed';profile:Profile;user:AuthUser}|{kind:'restore';reason:'missing'|'mismatch';profile:Profile;user:AuthUser};
+ type KeyStep={kind:'show';code:string;profile:Profile}|{kind:'ask'|'unconfirmed';profile:Profile;user:AuthUser}|{kind:'restore';reason:'missing'|'mismatch';profile:Profile;user:AuthUser}|{kind:'blocked';message:string;profile:Profile;user:AuthUser};
  const [keyStep,setKeyStep]=useState<null|KeyStep>(null);
  // E2EE (D-009): abre ou cria a chave de dados antes de liberar o app (e portanto antes de sincronizar).
  // Retorna true quando é preciso uma etapa extra na tela. A senha fica em memória só até essa etapa terminar.
@@ -27,6 +27,8 @@ export default function AccessGate(){
   if(outcome.kind==='ready')return false;
   if(outcome.kind==='show'){setPassword('');setKeyStep({kind:'show',code:outcome.code,profile:p});return true;}
   if(outcome.kind==='restore'){setKeyStep({kind:'restore',reason:outcome.reason,profile:p,user});return true;}
+  // N1: conta sem chave com dados cifrados na nuvem (ou nuvem não conferida): oferece continuar sem sincronizar.
+  if(outcome.kind==='blocked'){setKeyStep({kind:'blocked',message:outcome.message,profile:p,user});return true;}
   setKeyStep({kind:outcome.kind,profile:p,user});return true;
  };
  const finishKeyStep=(p:Profile)=>{setPassword('');setProfile(p);setKeyStep(null);};
@@ -48,6 +50,7 @@ export default function AccessGate(){
  if(keyStep)return <main className="access-page"><section className="access-card"><BrandLogo className="valorum-login-logo"/>{
   keyStep.kind==='show'?<RecoveryCodeNotice code={keyStep.code} onDone={()=>{void confirmRecoveryCode().then(()=>finishKeyStep(keyStep.profile),error=>setMessage(error instanceof Error?error.message:'Não foi possível registrar a confirmação.'));}}/>
   :keyStep.kind==='unconfirmed'?<RecoveryUnconfirmedPrompt onGenerate={async()=>{const code=await regenerateRecoveryCode(supabase,password);setPassword('');setKeyStep({kind:'show',code,profile:keyStep.profile});}} onLater={()=>finishKeyStep(keyStep.profile)}/>
+  :keyStep.kind==='blocked'?<KeyringBlockedPrompt message={keyStep.message} onRetry={async()=>{if(!(await keyringStep(keyStep.user,keyStep.profile)))finishKeyStep(keyStep.profile);}} onSkip={()=>finishKeyStep(keyStep.profile)}/>
   :keyStep.kind==='restore'?<KeyringRestorePrompt reason={keyStep.reason} onRestore={async code=>{await restoreLocalKeyring(supabase,listRemoteDocuments,keyStep.user,password,code);await afterKeyFix(keyStep.profile,keyStep.user);}} onAdopt={async()=>{await adoptServerKeyring(listRemoteDocuments,keyStep.user,password);await afterKeyFix(keyStep.profile,keyStep.user);}} onSkip={()=>finishKeyStep(keyStep.profile)}/>
   :<RecoveryCodePrompt onSubmit={async code=>{try{await repairKeyring(supabase,keyStep.user,{recoveryCode:code},password);}catch(error){if(error instanceof KeyringConflict){setKeyStep({kind:'restore',reason:error.reason,profile:keyStep.profile,user:keyStep.user});return;}throw error;}await afterKeyFix(keyStep.profile,keyStep.user);}} onSkip={()=>finishKeyStep(keyStep.profile)}/>
  }{message&&<p role="status" className="access-message">{message}</p>}</section></main>;

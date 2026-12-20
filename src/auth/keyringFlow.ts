@@ -34,7 +34,19 @@ export class KeyringConflict extends Error {
 export const SAVE_ERROR = 'Não foi possível confirmar que a chave de criptografia foi salva na sua conta. Nenhum dado foi enviado à nuvem. Entre de novo: o app confere a chave e, se preciso, oferece um novo código de recuperação.';
 export const ENCRYPTED_WITHOUT_KEY = 'A chave de criptografia da conta não foi encontrada, mas há dados cifrados na nuvem. Nada foi alterado; contate o suporte.';
 export const LOCKED_FOR_CHANGE = 'A chave de criptografia da conta não abre com a senha atual. Isso acontece depois de uma redefinição de senha em que o código de recuperação não foi informado. Saia, entre de novo e informe o código de recuperação antes de trocar a senha.';
-const MISMATCH_MEMORY = 'A chave de criptografia deste aparelho difere da chave da conta. Nada foi alterado. Saia e entre de novo antes de continuar.';
+/** N1: textos da tela de bloqueio (KeyringBlockedPrompt). */
+export const BLOCKED_ENCRYPTED = 'A chave de criptografia não foi encontrada na sua conta, mas há dados cifrados na nuvem. Nada foi alterado e nenhuma chave nova foi criada. Se você usa a Valorum em outro aparelho, entre por ele: o app oferece restaurar a chave na conta. Se não tiver outro aparelho, contate o suporte e tenha seu código de recuperação em mãos. Você pode tocar em "Continuar sem sincronizar" para usar o app só neste aparelho; nada vai para a nuvem até a chave ser resolvida.';
+export const BLOCKED_UNVERIFIED = 'Não foi possível conferir os dados da sua conta na nuvem. Nada foi alterado e nenhuma chave foi criada. Confira a internet e toque em "Tentar de novo", ou em "Continuar sem sincronizar" para usar o app só neste aparelho; nada vai para a nuvem até a conferência dar certo.';
+/**
+ * N1: a conta não tem keyring e há documento cifrado na nuvem ('encrypted'), ou não foi possível
+ * conferir a nuvem ('unverified'). Nada é criado; o login segue sem sincronização.
+ */
+export class KeyringBlocked extends Error {
+  constructor(readonly reason: 'encrypted' | 'unverified') {
+    super(reason === 'encrypted' ? ENCRYPTED_WITHOUT_KEY : BLOCKED_UNVERIFIED);
+  }
+}
+const MISMATCH_MEMORY ='A chave de criptografia deste aparelho difere da chave da conta. Nada foi alterado. Saia e entre de novo antes de continuar.';
 
 /** Keyring gravado na conta, ou undefined se a conta ainda não tem um. Formato inválido lança erro (nunca é substituído). */
 export function readKeyring(user: AuthUser): Keyring | undefined {
@@ -88,7 +100,7 @@ async function save(client: KeyringClient, data: Record<string, unknown>, messag
  * de recuperação) antes de qualquer sincronização.
  * - KeyringLocked: a senha não abre (ex.: senha redefinida por e-mail) — a interface pede o código.
  * - KeyringConflict: keyring ausente com cópia local, ou keyring que abre outra DEK — nada é criado.
- * - Erro explícito: keyring ausente e há documento cifrado na nuvem (ou a consulta falhou) — nada é criado.
+ * - KeyringBlocked: keyring ausente e há documento cifrado na nuvem ('encrypted') ou a consulta falhou ('unverified') — nada é criado.
  */
 export async function establishKeyring(client: KeyringClient, listDocs: DocumentLister, user: AuthUser, password: string): Promise<KeyringOutcome> {
   const existing = readKeyring(user);
@@ -99,8 +111,10 @@ export async function establishKeyring(client: KeyringClient, listDocs: Document
   const local = await e2eeLocal();
   if (local.keyring) throw new KeyringConflict('missing');
   // C2: nunca criar uma DEK nova se a conta já tem qualquer documento cifrado. Falha de rede também bloqueia.
-  const docs = await listDocs(user.id);
-  if (docs.some(d => isEncryptedDocument(d.payload))) throw Error(ENCRYPTED_WITHOUT_KEY);
+  // N1: os dois casos lançam KeyringBlocked, que o login trata sem impedir o uso local.
+  let docs: RemoteDocument[];
+  try { docs = await listDocs(user.id); } catch { throw new KeyringBlocked('unverified'); }
+  if (docs.some(d => isEncryptedDocument(d.payload))) throw new KeyringBlocked('encrypted');
   const created = await createKeyring(user.id, password);
   const state = await sealMigrationState(created.dataKey, user.id, true);
   // I3: a marca "código não confirmado" e a cópia local vêm ANTES de gravar na conta. Se a resposta
@@ -231,7 +245,7 @@ export async function adoptServerKeyring(listDocs: DocumentLister, user: AuthUse
   await updateE2eeLocal(l => ({...l, keyring: existing}));
 }
 
-export type LoginKeyOutcome = {kind: 'ready'} | {kind: 'show'; code: string} | {kind: 'ask'} | {kind: 'unconfirmed'} | {kind: 'restore'; reason: 'missing' | 'mismatch'};
+export type LoginKeyOutcome = {kind: 'ready'} | {kind: 'show'; code: string} | {kind: 'ask'} | {kind: 'unconfirmed'} | {kind: 'restore'; reason: 'missing' | 'mismatch'} | {kind: 'blocked'; reason: 'encrypted' | 'unverified'; message: string};
 /** Etapa de chave no login (usada por AccessGate). Decide qual tela mostrar antes de liberar o app. */
 export async function resolveKeyringAtLogin(client: KeyringClient, listDocs: DocumentLister, user: AuthUser, password: string, oldPassword?: string): Promise<LoginKeyOutcome> {
   if (!E2EE_SYNC) return {kind: 'ready'};
@@ -241,6 +255,8 @@ export async function resolveKeyringAtLogin(client: KeyringClient, listDocs: Doc
     return outcome.recoveryUnconfirmed ? {kind: 'unconfirmed'} : {kind: 'ready'};
   } catch (error) {
     if (error instanceof KeyringConflict) return {kind: 'restore', reason: error.reason};
+    // N1: a tela oferece "Continuar sem sincronizar" (app liberado sem chave; nada vai para a nuvem) e "Tentar de novo".
+    if (error instanceof KeyringBlocked) return {kind: 'blocked', reason: error.reason, message: error.reason === 'encrypted' ? BLOCKED_ENCRYPTED : BLOCKED_UNVERIFIED};
     if (!(error instanceof KeyringLocked)) throw error;
     if (oldPassword) {
       try { await repairKeyring(client, user, {password: oldPassword}, password); return (await e2eeLocal()).recoveryUnconfirmed ? {kind: 'unconfirmed'} : {kind: 'ready'}; }

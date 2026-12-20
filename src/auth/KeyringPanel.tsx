@@ -34,6 +34,17 @@ export function RecoveryUnconfirmedPrompt({onGenerate,onLater}:{onGenerate:()=>P
  <button type="button" disabled={busy} onClick={onLater}>Lembrar no próximo acesso</button></section>;
 }
 
+/** N1: a conta não tem chave e há dados cifrados na nuvem, ou a nuvem não pôde ser conferida. Nada foi criado. */
+export function KeyringBlockedPrompt({message,onRetry,onSkip}:{message:string;onRetry:()=>Promise<void>;onSkip:()=>void}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ const retry=async()=>{setBusy(true);setError('');try{await onRetry();}catch(e){setError(e instanceof Error?e.message:'Não foi possível tentar de novo.');}finally{setBusy(false);}};
+ return <section aria-labelledby="keyring-blocked-title"><h2 id="keyring-blocked-title">Sincronização indisponível nesta conta</h2>
+ <p>{message}</p>
+ <button type="button" disabled={busy} onClick={()=>void retry()}>{busy?'Aguarde…':'Tentar de novo'}</button>
+ {error&&<p role="alert" className="access-message">{error}</p>}
+ <button type="button" disabled={busy} onClick={onSkip}>Continuar sem sincronizar</button></section>;
+}
+
 /** C2: a chave da conta sumiu ou é outra. Nada foi alterado; a pessoa decide, com confirmação. */
 export function KeyringRestorePrompt({reason,onRestore,onAdopt,onSkip}:{reason:'missing'|'mismatch';onRestore:(recoveryCode?:string)=>Promise<void>;onAdopt:()=>Promise<void>;onSkip:()=>void}){
  const [confirmed,setConfirmed]=useState(false),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
