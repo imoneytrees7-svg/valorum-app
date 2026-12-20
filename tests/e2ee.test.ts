@@ -582,4 +582,13 @@ await test('[N3] mês apagado e recriado com rev 1: sincronização para com ori
  await assert.rejects(synchronize(),(e:unknown)=>e instanceof RevisionRollback&&e.monthKey==='2026-09');
 });
 
+await test('[N4] tela do código de recuperação diz que a mesma senha do login protege a chave e passa pelo serviço de login',async()=>{
+ const panel:any=await import('../src/auth/KeyringPanel');
+ const note:string=panel.KEY_PASSWORD_NOTE;
+ assert.match(note,/mesma senha que você usa para entrar na conta/);assert.match(note,/passa pelo nosso serviço de login/);
+ assert.doesNotMatch(note,/não consegue/,'não promete que a Valorum não consegue ler');
+ const html=renderToStaticMarkup(createElement(panel.RecoveryCodeNotice,{code:'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01',onDone:()=>{}}));
+ assert.ok(html.includes(note),'texto exibido na tela do código');
+});
+
 export type {Keyring};

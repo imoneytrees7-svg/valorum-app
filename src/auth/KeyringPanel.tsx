@@ -2,6 +2,8 @@ import {useState,type FormEvent} from 'react';
 import {normalizeBase32} from '../crypto/encoding';
 
 const warning='Se você perder a senha e também este código, ninguém, nem a Valorum, consegue recuperar os dados guardados na nuvem. Os dados deste aparelho continuam protegidos pela sua senha.';
+/** N4: deixa explícito que a senha que protege a chave é a mesma do login e passa pelo serviço de login. */
+export const KEY_PASSWORD_NOTE='A chave que abre esses dados é protegida pela mesma senha que você usa para entrar na conta, e essa senha passa pelo nosso serviço de login. Por isso, use uma senha que você não usa em outros serviços.';
 
 /** Exibe o código de recuperação uma única vez e pede a confirmação dos 4 últimos caracteres. */
 export function RecoveryCodeNotice({code,onDone}:{code:string;onDone:()=>void}){
@@ -12,6 +14,7 @@ export function RecoveryCodeNotice({code,onDone}:{code:string;onDone:()=>void}){
  const submit=(e:FormEvent)=>{e.preventDefault();if(ok)onDone();};
  return <section aria-labelledby="recovery-code-title"><h2 id="recovery-code-title">Guarde seu código de recuperação</h2>
  <p>Seus dados agora são criptografados neste aparelho antes de irem para a nuvem. Este código é a única forma de recuperar esses dados se você esquecer a senha. Ele aparece só desta vez.</p>
+ <p>{KEY_PASSWORD_NOTE}</p>
  <p className="recovery-code" aria-label={'Código de recuperação: '+code.split('').join(' ')} style={{fontFamily:'monospace',fontSize:'1.15rem',letterSpacing:'0.08em',wordBreak:'break-all',userSelect:'all'}}>{code}</p>
  <button type="button" onClick={()=>void copy()}>Copiar código</button>
  {copied&&<p role="status">{copied}</p>}
