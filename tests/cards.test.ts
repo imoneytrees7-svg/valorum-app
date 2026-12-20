@@ -51,6 +51,12 @@ test('cartões vigentes: lista do mês ou a do mês anterior mais recente',()=>{
  assert.deepEqual(cardsForMonth(all,'2027-03').map(c=>c.id),['c1']);
  assert.deepEqual(cardsForMonth(all,'2027-04').map(c=>c.id),['c1']);
  assert.deepEqual(cardsForMonth(all,'2027-05'),[]);
+ // T-0021 (T-0016 MENOR 3): valor que não é lista (vindo da sincronização ou da importação legada) vira [].
+ const bad=month('2027-06');(bad.data as any).creditCards='x';
+ assert.deepEqual(cardsForMonth([...all,bad],'2027-06'),[]);
+ (bad.data as any).creditCards={id:'c1'};
+ assert.deepEqual(cardsForMonth([...all,bad],'2027-07'),[]);
+ assert.deepEqual(cardsForMonth(null as any,'2027-03'),[]);
  assert.equal(isActiveCard([card()],'c1'),true);
  assert.equal(isActiveCard([card({paused:true})],'c1'),false);
  assert.equal(isActiveCard([card()],undefined),false);

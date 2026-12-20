@@ -72,11 +72,15 @@ const ordinal = (key: string) => {
  * mais recente que tenha lista. Assim um cartão cadastrado em março continua valendo nos meses seguintes.
  */
 export function cardsForMonth(months: Pick<MonthRecord, "month_key" | "data">[], monthKey: string): CreditCard[] {
+  // T-0021 (T-0016 MENOR 3): a leitura não é validada (sincronização, importação legada); um valor que não é
+  // lista vira [] em vez de derrubar a tela em cards.map/cards.some.
+  if (!Array.isArray(months)) return [];
   const target = ordinal(monthKey);
   const withCards = months
-    .filter((m) => ordinal(m.month_key) <= target && m.data.creditCards !== undefined)
+    .filter((m) => ordinal(m.month_key) <= target && m?.data?.creditCards !== undefined)
     .sort((a, b) => ordinal(a.month_key) - ordinal(b.month_key));
-  return withCards[withCards.length - 1]?.data.creditCards ?? [];
+  const list: unknown = withCards[withCards.length - 1]?.data.creditCards;
+  return Array.isArray(list) ? (list as CreditCard[]) : [];
 }
 
 /** Cartão ativo (cadastrado e não pausado): condição para registrar compra nele. */
