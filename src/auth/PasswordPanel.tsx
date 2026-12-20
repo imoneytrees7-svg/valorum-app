@@ -2,7 +2,10 @@ import {useState,type FormEvent} from 'react';
 import {supabase} from '../lib/supabaseClient';
 import {changeAccountPassword} from './keyringFlow';
 import {validateNewPassword} from './passwordPolicy';
-export default function PasswordPanel({onClose}:{onClose:()=>void}){
+// Exibido só dentro da janela "Segurança da conta" (AccessGate), que já tem o botão "Fechar janela".
+// O botão "Fechar" próprio foi retirado para não duplicar o fechamento (achado M6 da T-0014);
+// onClose continua aceito para não alterar quem chama.
+export default function PasswordPanel(_props:{onClose?:()=>void}={}){
  const [current,setCurrent]=useState(''),[password,setPassword]=useState(''),[repeat,setRepeat]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setMessage('');try{
   if(!navigator.onLine)throw Error('Conecte-se à internet para alterar a senha.');
@@ -17,6 +20,6 @@ export default function PasswordPanel({onClose}:{onClose:()=>void}){
  <label>Senha atual<input type="password" required autoComplete="current-password" value={current} onChange={e=>setCurrent(e.target.value)} disabled={busy}/></label>
  <label>Nova senha<input type="password" required minLength={6} maxLength={8} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} disabled={busy}/></label>
  <label>Repita a nova senha<input type="password" required minLength={6} maxLength={8} autoComplete="new-password" value={repeat} onChange={e=>setRepeat(e.target.value)} disabled={busy}/></label>
- <button className="offline-btn" disabled={busy} type="submit">{busy?'Atualizando…':'Salvar nova senha'}</button><button className="offline-btn" type="button" disabled={busy} onClick={onClose}>Fechar</button>
+ <button className="offline-btn" disabled={busy} type="submit">{busy?'Atualizando…':'Salvar nova senha'}</button>
  </form>{message&&<p role="status">{message}</p>}</section>;
 }

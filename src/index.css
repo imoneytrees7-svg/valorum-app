@@ -59,20 +59,6 @@ body { background:var(--valorum-navy); color:var(--valorum-ink); -webkit-font-sm
 .valorum-wordmark { font-family:Baskerville,'Baskerville Old Face',Georgia,'Times New Roman',serif; font-size:clamp(35px,4.5vw,64px); line-height:1.1; letter-spacing:.16em; font-weight:400; }
 .valorum-tagline { margin-top:16px; color:#b7c2d0; font-size:12px; letter-spacing:.04em; }
 .valorum-seal { height:82px; width:82px; color:var(--valorum-gold); flex-shrink:0; }
-.valorum-sidebar { background:var(--valorum-navy)!important; color:#c7d0de; border-color:#26354a!important; width:250px; }
-.valorum-sidebar>div { border-color:#26354a!important; }
-.valorum-sidebar-brand { display:flex; align-items:center; gap:13px; padding:27px 18px; color:var(--valorum-gold); order:-1; }
-.valorum-sidebar-brand h1 { font-family:Baskerville,'Baskerville Old Face',Georgia,serif; font-size:23px; letter-spacing:.13em; color:#fff; }
-.valorum-sidebar-brand p { margin-top:5px; font-size:7px; letter-spacing:.2em; color:#b9a676; }
-.valorum-sidebar [class*="text-slate-"] { color:#abb9cd; }
-.valorum-sidebar button { border-radius:8px; padding-top:10px; padding-bottom:10px; }
-.valorum-sidebar button:hover { background:#182c46; color:#fff; }
-.valorum-sidebar [class*="bg-slate-100"],.valorum-sidebar [class*="bg-slate-800"] { background:#12263e; }
-.valorum-sidebar button.bg-white,.valorum-sidebar button.bg-slate-700,.valorum-sidebar button.bg-blue-50,.valorum-sidebar button.bg-slate-800,.valorum-sidebar button.bg-emerald-700 { background:#c7aa70; color:#08172b; border-color:#c7aa70; }
-.valorum-sidebar button.bg-white svg,.valorum-sidebar button.bg-blue-50 svg,.valorum-sidebar button.bg-slate-800 svg { color:#08172b; }
-.valorum-sidebar button.bg-emerald-50 { background:transparent; color:#d6bd8a; border:1px solid #445065; }
-.valorum-sidebar .text-emerald-600,.valorum-sidebar .text-emerald-500,.valorum-sidebar .text-amber-600 { color:#e0c68d; }
-.valorum-sidebar button.bg-blue-50 .text-emerald-600,.valorum-sidebar button.bg-blue-50 .text-amber-600 { color:#08172b; }
 .valorum-app main>.mx-auto { padding-top:28px; }
 .valorum-app .bg-white { border-color:#dde2e8; box-shadow:0 3px 14px #10274405; }
 .valorum-app main h1,.valorum-app main h2 { letter-spacing:-.02em; }
@@ -96,7 +82,7 @@ body { background:var(--valorum-navy); color:var(--valorum-ink); -webkit-font-sm
 .valorum-app th { letter-spacing:.07em; }
 .valorum-app main table tbody tr:hover { background:#f8f6ef; }
 .valorum-app main .tabular-nums { font-variant-numeric:tabular-nums; }
-@media(max-width:767px) { .valorum-sidebar { width:100%; height:auto; } .valorum-sidebar-brand { padding:18px; } .valorum-masthead { min-height:155px; padding:25px 20px; } .valorum-seal { width:48px;height:48px; } .valorum-eyebrow { font-size:8px;letter-spacing:.13em; } .valorum-tagline { font-size:10px; max-width:220px; } .valorum-wordmark { font-size:32px;letter-spacing:.12em; } }
+@media(max-width:767px) { .valorum-masthead { min-height:155px; padding:25px 20px; } .valorum-seal { width:48px;height:48px; } .valorum-eyebrow { font-size:8px;letter-spacing:.13em; } .valorum-tagline { font-size:10px; max-width:220px; } .valorum-wordmark { font-size:32px;letter-spacing:.12em; } }
 @media(prefers-reduced-motion:reduce) { html {scroll-behavior:auto;} *,*::before,*::after {transition:none!important;animation:none!important;} }
 .account-bar{background:#081629;color:#fff;padding:12px 24px;display:flex;gap:16px;justify-content:space-between;align-items:center;font-size:13px;flex-wrap:wrap}.account-bar button{border:1px solid #b99a5f;border-radius:6px;margin:4px;padding:7px 12px;color:#ead8ab}.access-page{min-height:100vh;background:#081629;display:grid;place-items:center;padding:30px 18px;color:#f8fafc}.access-card{width:100%;max-width:460px;border:1px solid #b99a5f66;border-radius:20px;padding:32px;background:#10223a}.access-card h1{font-family:Baskerville,'Baskerville Old Face',Georgia,serif;font-size:42px;letter-spacing:8px;color:#d7ba7c}.access-card h2{font-size:20px;margin:22px 0 12px}.access-card label{display:block;font-size:13px;margin:16px 0}.access-card input,.access-card textarea{display:block;width:100%;padding:12px;border-radius:6px;background:#081629;border:1px solid #576477;color:white;margin-top:6px}.access-card button{border:1px solid #b99a5f;padding:10px 14px;border-radius:6px;margin:8px 6px 8px 0}.access-card form>button{background:#c6a868;color:#081629;width:100%;font-weight:600}.access-card button:disabled{opacity:.5}.access-card small{display:block;color:#abb8cb;line-height:1.6;margin-top:10px}.access-card nav{margin:18px 0;font-size:12px}.access-message{background:#1f3551;padding:12px;border-radius:6px;margin:12px 0}.accounts-panel{max-width:1100px;margin:30px auto;padding:24px}.accounts-panel h1{font-family:Baskerville,'Baskerville Old Face',Georgia,serif;font-size:30px;color:#14243c}.accounts-panel section{margin:20px 0;background:white;padding:22px;border:1px solid #ddd;border-radius:12px}.accounts-panel button{background:#10223a;color:#fff;padding:10px 14px;border-radius:6px;margin:5px}.accounts-panel input,.accounts-panel select{border:1px solid #abb8cb;padding:10px;border-radius:6px}.accounts-panel table{width:100%;text-align:left;font-size:13px}.accounts-panel td,.accounts-panel th{padding:12px;border-bottom:1px solid #eee}.accounts-panel textarea{width:100%;padding:12px;border:1px solid #abb8cb}.accounts-panel a{text-decoration:underline}
 
@@ -105,12 +91,10 @@ body { background:var(--valorum-navy); color:var(--valorum-ink); -webkit-font-sm
 .valorum-main-brand {display:flex;flex-direction:column;align-items:center;text-align:center;}
 .valorum-masthead {justify-content:center;padding:26px 36px 24px;min-height:235px;}
 .valorum-main-brand .valorum-tagline {margin-top:16px;max-width:none;}
-.valorum-sidebar-brand {justify-content:center;padding:30px 18px;min-height:140px;}
-.valorum-sidebar-symbol {width:108px;height:auto;display:block;}
 .access-card h1 {margin:0 0 24px;line-height:1;}
 .valorum-login-logo {width:280px;margin:0 auto;}
 .access-card>.valorum-eyebrow {text-align:center;line-height:1.7;}
-@media(max-width:767px){.valorum-sidebar-brand{padding:16px;min-height:84px;}.valorum-sidebar-symbol{width:76px;}.valorum-masthead{padding:24px 18px;min-height:205px;}.valorum-logo{width:225px;}.valorum-main-brand .valorum-tagline{max-width:none;font-size:10px;}.valorum-login-logo{width:250px;}}
+@media(max-width:767px){.valorum-masthead{padding:24px 18px;min-height:205px;}.valorum-logo{width:225px;}.valorum-main-brand .valorum-tagline{max-width:none;font-size:10px;}.valorum-login-logo{width:250px;}}
 
 /* Explicit contrast for the invitations page outside the financial dashboard. */
 .accounts-panel { color:#e3e9f1; }
@@ -149,12 +133,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 .valorum-metric .text-lg { font-size:clamp(20px,2vw,26px); font-weight:600; letter-spacing:-.04em; overflow-wrap:anywhere; }
 .valorum-calendar { border-top:1px solid #c7aa7080; gap:16px; }
 .valorum-calendar button { min-height:44px; }
-.valorum-sidebar { width:248px; }
-.valorum-sidebar-brand { min-height:110px; padding:22px; }
-.valorum-sidebar-symbol { width:82px; }
-.valorum-sidebar button { min-height:42px; font-size:12px; }
-.valorum-sidebar [aria-current=page] { box-shadow:inset 3px 0 0 #f4e5c6; }
-.valorum-sidebar :is(.text-\[9px\],.text-\[11px\]) { font-size:11px; }
 .access-page { background:radial-gradient(ellipse at top,#18304a 0,#081629 65%); padding:40px 20px; }
 .access-card { max-width:440px; padding:36px; border:1px solid #c7aa7038; border-radius:24px; box-shadow:0 24px 80px #00000030; background:#10223a; }
 .access-card h1 { margin-bottom:16px; }
@@ -180,12 +158,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 .accounts-panel td,.accounts-panel th { padding:16px 12px; }
 @media(max-width:767px) {
  .account-bar { padding:10px 16px; gap:6px; }
- .valorum-sidebar { width:100%; }
- .valorum-sidebar-brand { min-height:68px; padding:12px; }
- .valorum-sidebar-symbol { width:52px; }
- .valorum-sidebar>div:nth-child(3) { max-height:280px; }
- .valorum-sidebar>div:nth-child(3) .space-y-0\.5 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
- .valorum-sidebar>div:last-child { display:none; }
  .valorum-masthead { min-height:138px; padding:20px; }
  .valorum-masthead .valorum-logo { width:180px; }
  .valorum-metric { padding:16px; }

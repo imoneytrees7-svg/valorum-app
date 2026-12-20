@@ -1,0 +1,46 @@
+/* Módulo Patrimônio. A folha CSS da produção não está na referência; classes com os nomes do bundle
+   (investments, investment-*) e cores da marca (#0C1A2E, #C9A35A). Mobile primeiro. */
+.investments{display:grid;gap:20px;min-width:0}
+.investments h1{font-size:24px;font-weight:600;color:#0C1A2E}
+.investment-eyebrow{font-size:11px;letter-spacing:.16em;color:#9a7b3f;font-weight:600}
+.investment-subtle{font-size:13px;color:#5E6675;margin-top:6px}
+.investment-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.investments label{display:grid;gap:6px;font-size:13px;color:#33404f;min-width:0}
+.investments input:not([type=checkbox]),.investments select{border:1px solid #cfd6df;border-radius:10px;padding:10px 12px;background:#fff;min-height:44px;width:100%}
+.investments button{border:1px solid #C9A35A;border-radius:10px;padding:9px 14px;min-height:44px;background:#fff;color:#0C1A2E;font-weight:600;font-size:13px}
+.investments button:hover:not(:disabled){background:#f6f0e3}
+.investments button:disabled{opacity:.5;cursor:not-allowed}
+.investments button:focus-visible,.investments input:focus-visible,.investments select:focus-visible{outline:3px solid #C9A35A;outline-offset:2px}
+.investment-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.investment-tabs button[aria-pressed=true]{background:#0C1A2E;color:#fff;border-color:#0C1A2E}
+.investment-message{border:1px solid #d8dee6;border-radius:10px;padding:12px;font-size:13px;background:#fff}
+.investments [role=alert]{border-radius:10px;padding:12px;font-size:13px;background:#fdecec;color:#8a1c1c}
+.investment-fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:20px}
+.investment-summary,.investment-panel{background:#fff;border:1px solid #e3e0d8;border-radius:16px;padding:18px;display:grid;gap:12px;min-width:0}
+.investment-panel h2,.investment-summary h2{font-size:16px;font-weight:600;color:#0C1A2E}
+.investment-panel>p{font-size:13px;color:#5E6675}
+.investment-summary-top,.investment-row-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
+.investment-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:12px}
+.investment-summary-grid b{display:block;font-size:14px}
+.investment-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.investment-metric{border:1px solid #eee9de;border-radius:12px;padding:12px;display:grid;gap:4px;background:#fbfaf7}
+.investment-metric span{font-size:12px;color:#5E6675}
+.investment-metric strong{font-size:15px;color:#0C1A2E;overflow-wrap:anywhere}
+.investment-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.investment-list{display:grid;gap:12px}
+.investment-row{border:1px solid #eee9de;border-radius:12px;padding:14px;display:grid;gap:10px}
+.investment-row h3{font-size:14px;font-weight:600}
+.investment-row p{font-size:12px;color:#5E6675}
+.investment-actions{display:flex;flex-wrap:wrap;gap:8px}
+.investment-check{display:flex!important;align-items:center;gap:10px}
+.investment-computed{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;border-radius:10px;background:#f4f6f8;padding:12px;font-size:13px}
+.investment-computed output{font-weight:600}
+.investment-b3{font-size:12px;color:#33404f}
+.investment-movements{display:grid;gap:6px;font-size:13px}
+.investment-evolution{display:grid;gap:8px}
+.investment-evolution figcaption{font-size:13px;font-weight:600}
+.investment-evolution-row{display:grid;grid-template-columns:80px minmax(0,1fr) 100px;gap:8px;align-items:center;font-size:12px}
+.investment-evolution-row div{height:12px;border-radius:6px;background:#eef1f4}
+.investment-evolution-row i{display:block;height:12px;border-radius:6px;background:#aa8c55}
+.investment-evolution-row span:last-child{text-align:right}
+@media(min-width:768px){.investment-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}

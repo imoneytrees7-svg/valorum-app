@@ -3,12 +3,14 @@ import {latestInvestmentSnapshot} from '../lib/health';
 import { BarChart3, TrendingUp, PiggyBank, Wallet, Trophy } from "lucide-react";
 import type { MonthRecord } from "../lib/types";
 import { computeSummary, fmtBRL, fmtPct } from "../lib/calc";
+import { InvestmentSummary } from "./patrimonio/Patrimonio";
 
 interface Props {
   months: MonthRecord[];
+  onOpenInvestments?: () => void;
 }
 
-export default function DashboardAnual({ months }: Props) {
+export default function DashboardAnual({ months, onOpenInvestments }: Props) {
   const rows = months.map((m) => {
     const s = computeSummary(m.data);
     return { ...m, summary: s };
@@ -37,6 +39,9 @@ export default function DashboardAnual({ months }: Props) {
           <p className="text-[11px] text-slate-500">Receitas e despesas somadas no ano. Patrimônio: último saldo informado, sem somar saldos mensais. Inclui meses futuros preenchidos.</p>
         </div>
       </div>
+
+      {snapshot && <InvestmentSummary data={snapshot.data} onOpen={onOpenInvestments} />}
+      {!snapshot && onOpenInvestments && <button className="min-h-11 rounded-lg border px-3 text-sm font-semibold" onClick={onOpenInvestments}>Gerenciar investimentos</button>}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
         <StatCard label="Renda Bruta Anual" value={fmtBRL(totalRenda)} icon={<TrendingUp className="h-4 w-4 text-blue-600" />} accent="bg-blue-50" />

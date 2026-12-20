@@ -1,17 +1,14 @@
 /* Isolated mobile application. Never imported by the web project. */
-:root{color-scheme:light;--mobile-bottom:72px}
+:root{color-scheme:light}
 html,body,#root{min-width:0;width:100%;margin:0}
 *{box-sizing:border-box}
 body{overflow-wrap:anywhere}
-#root{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(var(--mobile-bottom) + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+#root{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button,input:not([type=checkbox]),select,textarea,summary{min-height:48px;max-width:100%}
 button{min-width:48px;white-space:normal}input,select,textarea{font-size:16px!important;min-width:0}
 input[type=checkbox]{width:24px;height:24px;flex-shrink:0}label:has(input[type=checkbox]){min-height:48px}
 .access-page{min-height:100vh;min-height:100dvh;padding:20px 16px}.access-card{padding:24px 18px}
 .access-card form input{min-width:0}.accounts-panel{margin:0;padding:16px}.accounts-panel section{padding:16px}.accounts-panel form input{min-width:0;width:100%}
-.mobile-nav{position:fixed;z-index:40;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#08172b;border-top:1px solid #c7aa7040;color:white}
-.mobile-nav button{font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.mobile-nav button[aria-current=page]{color:#d7ba7c}
-.mobile-menu{padding:16px;background:#10223a;color:white}.mobile-menu select{width:100%;background:#08172b;padding:10px}.mobile-menu label{display:block;margin:8px 0}
 .mobile-connectivity{padding:10px 16px;background:#fff0cc;color:#694d00;font-size:13px}
 @media(max-width:767px){
  .mobile-table,.mobile-table tbody,.mobile-table tfoot{display:block;width:100%;min-width:0}
@@ -29,5 +26,3 @@ input[type=checkbox]{width:24px;height:24px;flex-shrink:0}label:has(input[type=c
  svg{max-width:100%}p,span,h1,h2,h3{overflow-wrap:anywhere}
 }
 
-.keyboard-open .mobile-nav{display:none}
-.mobile-nav button:disabled{opacity:.4}

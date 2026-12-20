@@ -1,6 +1,6 @@
 import {build} from 'esbuild';
 import {spawnSync} from 'node:child_process';
-const names=['core','accounts','installments','forecast','health','mobile','e2ee','paridade'];
+const names=['core','accounts','installments','forecast','health','mobile','e2ee','paridade','patrimonio'];
 // Suítes em jsdom: rodam com o DOM pré-carregado (tests/setup/dom.mjs), porque o react-dom decide no carregamento
 // se há DOM e o esbuild sobe os imports externos (react-dom) para o topo do bundle, antes do código do teste.
 // shell: integração da casca; accessgate: telas de bloqueio/reconciliação (cria o próprio JSDOM por cima).
