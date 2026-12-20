@@ -17,7 +17,14 @@ export function moveCardInstallments(input:MonthRecord[]):MonthRecord[]{
   return {...m,data:{...m.data,saidasVariaveis:m.data.saidasVariaveis.filter(r=>!moving.includes(r)),parcelamentos}};
  });
 }
-/** Forecasts are derived from saved anchors; never copy paid/actual amounts forward. */
+/**
+ * Projeção das parcelas a partir das âncoras gravadas (regras da produção, jw).
+ * - Parcela sem cartão: as cópias saem com Real 0 (só o que já foi gravado na cópia é mantido).
+ * - Parcela com cartão (cardId): o valor da âncora vai para Previsto (fatura).
+ * - Compra no cartão (cardPurchase, marcada quando o Real é positivo com o seletor de cartão visível,
+ *   inclusive sem cartões cadastrados): as cópias repetem o Real da âncora, salvo se a cópia já foi
+ *   marcada como paga com outro valor, que é preservado.
+ */
 export function projectInstallments(records:MonthRecord[]):MonthRecord[]{
  const input=moveCardInstallments(records);
  const byDate=new Map(input.map(m=>[ordinal(m.month_key),{...m,data:{...m.data,parcelamentos:[...m.data.parcelamentos]}}]));
