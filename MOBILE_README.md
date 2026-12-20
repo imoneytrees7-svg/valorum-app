@@ -19,7 +19,7 @@ Projetos Android e iOS gerados com Capacitor 8.5.3, identificador proposto br.co
 - Exportação nativa via cache temporário e compartilhamento. Arquivo temporário removido após compartilhamento.
 - Links HTTPS externos abrem navegador do sistema; nenhum acesso arbitrário HTTP liberado.
 - CSP local no HTML, backup automático Android desativado e FileProvider limitado à pasta exports.
-- Sem registro de service worker no projeto mobile; arquivos embarcados via dist.
+- Sem registro de service worker no app nativo (arquivos embarcados via dist). Na versão web, `src/main.tsx` registra `/sw.js` (gerado por `scripts/build-sw.mjs` ao fim de `npm run build`), como a produção web.
 - Nenhum token de sessão é persistido. Não foi introduzido armazenamento de senha ou chave em Preferences.
 
 ## Banco e isolamento
