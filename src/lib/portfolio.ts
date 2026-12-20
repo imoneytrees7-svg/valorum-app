@@ -314,7 +314,7 @@ export function requiredWealth(monthlyGoal: number, dy: number | null): number |
   return dy && dy > 0 ? (monthlyGoal * 12) / dy : null;
 }
 
-/** Linha da tabela de alocação simulada (caixa dividido igualmente entre ações e FIIs). */
+/** Linha da tabela de alocação simulada (o caixa é dividido igualmente entre as posições de renda variável — ações e FIIs —, como na produção; ver Planner.tsx). */
 export function allocationRow(investment: Investment | undefined, share: number, minDyPct: number) {
   const price = investment?.price;
   const quantity = price ? Math.floor(share / price) : null;
