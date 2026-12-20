@@ -11,6 +11,7 @@ import {unlock,relinkVault,VaultPasswordMismatch,type Profile,account,e2eeLocal}
 import App from '../App';
 import AccountPanel from './AccountPanel';
 import {consumeInvitationFragment} from './invitationLink';
+import {signupRedirect} from './signupRedirect';
 import {resolveKeyringAtLogin,repairKeyring,regenerateRecoveryCode,confirmRecoveryCode,restoreLocalKeyring,adoptServerKeyring,KeyringConflict,type AuthUser} from './keyringFlow';
 import {listRemoteDocuments} from '../offline/remoteDocuments';
 import {RecoveryCodeNotice,RecoveryCodePrompt,RecoveryUnconfirmedPrompt,KeyringRestorePrompt} from './KeyringPanel';
@@ -40,7 +41,7 @@ export default function AccessGate(){
  if(mode==='offline'){const p=await unlock(email,password);setProfile(p);setPassword('');return;}
  if(setup){const r=await supabase.rpc('valorum_activate',{p_username:username});if(r.error)throw r.error;await complete();return;}
  if(mode==='invite'){if(!inviteVerified){const r=await supabase.auth.verifyOtp({token_hash:code.trim(),type:'invite'});if(r.error)throw r.error;setInviteVerified(true);}const saved=await supabase.auth.updateUser({password});if(saved.error)throw saved.error;setMode('login');await complete();return;}
- if(mode==='request'){const r=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:'https://www.valorumdash.com.br'}});if(r.error)throw r.error;setMode('login');setMessage('Confira seu e-mail para confirmar o cadastro. Depois entre e clique em Solicitar acesso. Se o envio estiver indisponível, peça um código de convite.');return;}
+ if(mode==='request'){const r=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:signupRedirect()}});if(r.error)throw r.error;setMode('login');setMessage('Confira seu e-mail para confirmar o cadastro. Depois entre e clique em Solicitar acesso. Se o envio estiver indisponível, peça um código de convite.');return;}
  const r=await supabase.auth.signInWithPassword({email:email.trim(),password});if(r.error)throw r.error;await complete();
  }catch(e){setMessage(e instanceof Error?e.message:'Não foi possível concluir.');}finally{setBusy(false);}};
  const request=async()=>{setBusy(true);try{const {data:{user}}=await supabase.auth.getUser();if(!user||!user.email_confirmed_at)throw Error('Confirme seu e-mail.');const r=await supabase.from('valorum_access_requests').insert({user_id:user.id,email:user.email});if(r.error&&r.error.code!=='23505')throw r.error;const status=await supabase.from('valorum_access_requests').select('status').eq('user_id',user.id).single();if(status.error)throw status.error;setMessage(status.data.status==='approved'?'Pedido aprovado. Clique em Verificar aprovação.':status.data.status==='rejected'?'Pedido não aprovado. Entre em contato com quem convidou você.':'Pedido enviado. Aguarde a confirmação.');}catch(e){setMessage(e instanceof Error?e.message:'Falha ao solicitar acesso.');}finally{setBusy(false);}};
