@@ -18,7 +18,7 @@ const {unlock,dataKey,attachDataKey,e2eeLocal,updateE2eeLocal,legacyAllowed}=awa
 const flow=await import('../src/auth/keyringFlow');
 const {establishKeyring,repairKeyring,prepareKeyringForPasswordChange,changeAccountPassword,regenerateRecoveryCode,confirmRecoveryCode,restoreLocalKeyring,adoptServerKeyring,resolveKeyringAtLogin,KeyringConflict}=flow;
 const {request,syncOne,synchronize,isLegacyRow,keepDeviceMonth,acceptCloudMonth,RevisionRollback,RECONCILE_CONFIRM_ERROR,RECONCILE_CHANGED}=await import('../src/offline/sync');
-const {edit,allEntries,allHistory}=await import('../src/offline/store');
+const {edit,allEntries,allHistory,change,acceptCloudVersion}=await import('../src/offline/store');
 const {supabase}=await import('../src/lib/supabaseClient');
 
 const USER='e2ee-user';
@@ -719,6 +719,65 @@ await test('[M-B] tela de reconciliação mostra mês, as duas revisões e as da
  assert.ok(html.indexOf('Manter a versão deste aparelho')<html.indexOf('Aceitar a versão da nuvem'),'manter vem primeiro');
  assert.match(html,/digite o mês \(2026-06\)/);
  assert.match(html,/<button type="button" class="offline-btn" disabled="">Aceitar a versão da nuvem<\/button>/,'aceitar começa desabilitado');
+});
+
+// ======================= T-0018 rodada 2: I-1 (linha devolvida amarrada ao mês pedido) e M-1 =======================
+await test('[I-1] PoC 1: "Aceitar" 2026-08 com o servidor devolvendo a linha autêntica de 2026-09 é recusado e não rebaixa a proteção de 2026-09',async()=>{
+ const {srv,rb}=await rollbackScenario();
+ await edit('months',{month_key:'2026-09',data:{renda:555}}); // edição pendente em 2026-09
+ const real=globalThis.fetch;
+ globalThis.fetch=(async(input:any,options?:any)=>{const p=new URL(String(input)).searchParams;
+  if((options?.method??'GET')==='GET'&&p.get('month_key')==='eq.2026-08')return Response.json([srv.s.docs.get('months/2026-09')]);
+  return real(input,options);}) as any;
+ try{
+  const before=await snapshot();
+  await assert.rejects(acceptCloudMonth(rb,'2026-08'),/outro mês/);
+  assert.equal((await e2eeLocal()).seen?.['months/2026-09'],2,'proteção de 2026-09 intacta');
+  assert.equal(await snapshot(),before,'nada mudou neste aparelho');
+  assert.deepEqual((await allEntries()).find(e=>e.key==='months/2026-09')!.row.data,{renda:555},'edição pendente preservada');
+ }finally{globalThis.fetch=real;}
+});
+
+await test('[I-1] PoC 2: "Manter" 2026-08 com a resposta do PATCH trazendo a linha de 2026-09 é recusado e não sobrescreve o mês local',async()=>{
+ const {srv,rb}=await rollbackScenario();
+ const real=globalThis.fetch;
+ globalThis.fetch=(async(input:any,options?:any)=>{const r=await real(input,options);
+  if(options?.method==='PATCH')return Response.json([srv.s.docs.get('months/2026-09')]);return r;}) as any;
+ try{
+  const before=await snapshot();
+  await assert.rejects(keepDeviceMonth(rb),/outro mês/);
+  const entry=(await allEntries()).find(e=>e.key==='months/2026-08')!;
+  assert.equal(entry.row.month_key,'2026-08');assert.deepEqual(entry.row.data,{renda:2},'versão local de 2026-08 preservada');
+  assert.equal(await snapshot(),before,'nada mudou neste aparelho');
+ }finally{globalThis.fetch=real;}
+});
+
+await test('[I-1] sincronização comum também recusa linha de outro mês na resposta de uma consulta por mês (syncOne)',async()=>{
+ await freshDevice();const srv=fakeServer();srv.install();
+ await establishKeyring(srv.client,srv.listDocs,srv.user(),'senha-1');await confirmRecoveryCode();
+ await edit('months',{month_key:'2026-04',data:{renda:1}});await edit('months',{month_key:'2026-05',data:{renda:1}});await synchronize();
+ await edit('months',{month_key:'2026-04',data:{renda:3}});
+ const real=globalThis.fetch;
+ globalThis.fetch=(async(input:any,options?:any)=>{const p=new URL(String(input)).searchParams;
+  if((options?.method??'GET')==='GET'&&p.get('month_key')==='eq.2026-04')return Response.json([srv.s.docs.get('months/2026-05')]);
+  return real(input,options);}) as any;
+ try{
+  const entry=(await allEntries()).find(e=>e.key==='months/2026-04')!;
+  srv.s.writes.length=0;const before=await snapshot();
+  await assert.rejects(syncOne(entry),/outro mês/);
+  assert.equal(srv.s.writes.length,0);assert.equal(await snapshot(),before);
+ }finally{globalThis.fetch=real;}
+});
+
+await test('[M-1] "Aceitar" registra no histórico um conflito pendente do mês, além da versão local',async()=>{
+ const {rb}=await rollbackScenario();
+ await change('months/2026-08',e=>e?{...e,conflict:{month_key:'2026-08',data:{renda:77}}}:e);
+ await acceptCloudMonth(rb,'2026-08');
+ const hist=(await allHistory()).filter(h=>h.key==='months/2026-08').slice(-2);
+ assert.match(hist[0].reason,/Conflito pendente descartado/);assert.deepEqual(hist[0].row.data,{renda:77});
+ assert.match(hist[1].reason,/Conflito de revisão/);assert.deepEqual(hist[1].row.data,{renda:2});
+ // acceptCloudVersion confere a chave esperada.
+ await assert.rejects(acceptCloudVersion('months',{month_key:'2026-09',data:{}},1,'x','months/2026-08'),/outro mês/);
 });
 
 export type {Keyring};

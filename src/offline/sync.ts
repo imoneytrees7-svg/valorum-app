@@ -63,6 +63,8 @@ export class RevisionRollback extends Error{
 }
 export const RECONCILE_CONFIRM_ERROR='Para aceitar a versão da nuvem, digite o mês exatamente como aparece (por exemplo, 2026-06). Nada foi alterado.';
 export const RECONCILE_CHANGED='A versão deste mês mudou desde o aviso (na nuvem ou neste aparelho). Nada foi alterado; sincronize de novo para ver a situação atual.';
+/** I-1 (T-0018 rodada 2): o filtro `month_key=eq.` é só um pedido ao servidor; o AAD autentica o mês da linha, não o pedido. */
+export const wrongMonth=(table:string,got:unknown,expected:string)=>`A nuvem devolveu um registro de outro mês (${table}/${String(got)}) para um pedido de ${table}/${expected}. Ele foi recusado: nada foi gravado neste aparelho.`;
 export const KEEP_WITHOUT_LOCAL='Este aparelho não tem uma versão desse mês para manter. Nada foi alterado.';
 function withSyncLock(fn:()=>Promise<void>):Promise<void>{
  if(!navigator.locks)throw new Error('Este navegador não suporta sincronização segura. Use Chrome ou Edge atualizado.');
@@ -87,6 +89,7 @@ export async function keepDeviceMonth(rb:RevisionRollback){
   const query=`month_key=eq.${encodeURIComponent(rb.monthKey)}&updated_at=eq.${encodeURIComponent(rb.remoteUpdatedAt)}&select=*`;
   const saved=await request(rb.table,query,'PATCH',bodyFor(rb.table,entry.row));
   if(saved.length!==1)throw Error(RECONCILE_CHANGED);
+  if(saved[0].month_key!==rb.monthKey)throw Error(wrongMonth(rb.table,saved[0].month_key,rb.monthKey));
   await markSynced(entry,saved[0]);
  });
 }
@@ -105,7 +108,8 @@ export async function acceptCloudMonth(rb:RevisionRollback,typedMonth:string){
   const where=entryKey(rb.table,rb.monthKey);
   const rows=await request(rb.table,`month_key=eq.${encodeURIComponent(rb.monthKey)}&select=*`,'GET',undefined,{where,rev:rb.rev});
   if(rows.length!==1)throw Error(RECONCILE_CHANGED);
-  await acceptCloudVersion(rb.table,rows[0],rb.rev,`Conflito de revisão: versão da nuvem aceita (revisão ${rb.rev}; este aparelho já tinha visto a ${rb.known})`);
+  if(rows[0].month_key!==rb.monthKey)throw Error(wrongMonth(rb.table,rows[0].month_key,rb.monthKey));
+  await acceptCloudVersion(rb.table,rows[0],rb.rev,`Conflito de revisão: versão da nuvem aceita (revisão ${rb.rev}; este aparelho já tinha visto a ${rb.known})`,where);
  });
 }
 async function rememberSeen(seenNow:Map<string,number>){
@@ -121,13 +125,23 @@ export async function request(table:Table,query:string,method='GET',body?:unknow
  if(method==='GET'){params.set('limit','500');params.set('order','month_key.asc');}
  const monthKey=body?(body as Row).month_key??params.get('month_key')?.slice(3):undefined;
  const record=body?{user_id:owner,kind:table,month_key:monthKey,payload:await sealPayload(owner,table,monthKey,body,local),updated_at:(body as Row).updated_at}:undefined;
+ // I-1: mês esperado na resposta (filtro da consulta ou mês gravado). Linha de outro mês ou de outro tipo é
+ // recusada antes de abrir, de lembrar revisões ou de qualquer gravação local.
+ const queried=params.get('month_key');
+ const expectedMonth=queried!==null?(queried.startsWith('eq.')?queried.slice(3):undefined):(body?monthKey as string|undefined:undefined);
+ if(queried!==null&&!queried.startsWith('eq.'))throw Error('Consulta de mês em formato inesperado. Sincronização interrompida.');
+ if(acceptOlder&&(expectedMonth===undefined||entryKey(table,expectedMonth)!==acceptOlder.where))throw Error(RECONCILE_CHANGED);
  const result:Row[]=[];let offset=0;
  do {
  if(method==='GET')params.set('offset',String(offset));
  const response=await fetch(`${source}/rest/v1/valorum_documents?${params}`,{method,headers:{apikey:apiKey,Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json',Prefer:'return=representation'},...(record?{body:JSON.stringify(record)}:{}),signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw Error(`Sincronização recusada (${response.status}). Dados locais preservados.`);
  const rows=await response.json();
- for(const r of rows as {payload:unknown;month_key:string;updated_at:string}[])result.push(await openPayload(owner,table,r,local,seenNow,acceptOlder));
+ for(const r of rows as {payload:unknown;month_key:string;updated_at:string;kind?:unknown}[]){
+  if(r?.kind!==undefined&&r.kind!==table)throw Error(`A nuvem devolveu um registro de outro tipo (${String(r.kind)}) para um pedido de ${table}. Ele foi recusado: nada foi gravado neste aparelho.`);
+  if(expectedMonth!==undefined&&r?.month_key!==expectedMonth)throw Error(wrongMonth(table,r?.month_key,expectedMonth));
+  result.push(await openPayload(owner,table,r,local,seenNow,acceptOlder));
+ }
  if(method!=='GET'||rows.length<500)break;offset+=500;
  }while(true);
  await rememberSeen(seenNow);
