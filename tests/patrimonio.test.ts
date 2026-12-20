@@ -180,8 +180,8 @@ import {createServer} from 'node:http';
 import {queryB3,canQueryB3,B3_TICKER,B3_TIMEOUT_MS,type B3Transport} from '../src/lib/b3';
 
 test('cliente B3: contrato da valorum-b3 contra servidor falso, validação da resposta e erros',async()=>{
- const seen:any[]=[];let reply:(body:any)=>[number,unknown]=(b)=>[200,{ticker:b.ticker,source:'B3',events:[],fetchedAt:'2027-09-10T12:00:00Z',latestDataCom:'2027-08-28'}];
- const server=createServer((req,res)=>{let raw='';req.on('data',c=>raw+=c);req.on('end',()=>{const body=JSON.parse(raw);seen.push({method:req.method,url:req.url,headers:req.headers,body});const [status,out]=reply(body);res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(out));});});
+ const seen:any[]=[];let rawReply:string|undefined;let reply:(body:any)=>[number,unknown]=(b)=>[200,{ticker:b.ticker,source:'B3',events:[],fetchedAt:'2027-09-10T12:00:00Z',latestDataCom:'2027-08-28'}];
+ const server=createServer((req,res)=>{let raw='';req.on('data',c=>raw+=c);req.on('end',()=>{const body=JSON.parse(raw);seen.push({method:req.method,url:req.url,headers:req.headers,body});const [status,out]=reply(body);res.writeHead(status,{'content-type':'application/json'});res.end(rawReply??JSON.stringify(out));});});
  await new Promise<void>(r=>server.listen(0,'127.0.0.1',()=>r()));
  const port=(server.address() as any).port;
  const transport:B3Transport={endpoint:`http://127.0.0.1:${port}/functions/v1/valorum-b3`,apiKey:'chave-falsa',accessToken:async()=>'token-falso'};
@@ -199,6 +199,12 @@ test('cliente B3: contrato da valorum-b3 contra servidor falso, validação da r
   await assert.rejects(queryB3('TAEE11','stock',transport),/Resposta B3 inválida\./);
   reply=(b)=>[200,{ticker:b.ticker,source:'B3',fetchedAt:'x'}];
   await assert.rejects(queryB3('HGLG11','fii',transport),/Resposta B3 inválida\./);
+  // T-0021 (T-0015 MENOR 1): corpo que não é JSON (página de erro de proxy) e corpo "null" mostram a mensagem amigável.
+  rawReply='<html>Bad gateway</html>';
+  await assert.rejects(queryB3('TAEE11','stock',transport),(e:any)=>e.message==='Resposta B3 inválida.');
+  rawReply='null';
+  await assert.rejects(queryB3('TAEE11','stock',transport),(e:any)=>e.message==='Resposta B3 inválida.');
+  rawReply=undefined;
   const calls=seen.length;
   await assert.rejects(queryB3('TAEE11','stock',{...transport,accessToken:async()=>null}),/Entre com internet para consultar a B3\./);
   assert.equal(seen.length,calls,'sem sessão não chama o servidor');

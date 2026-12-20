@@ -66,8 +66,15 @@ export async function queryB3(ticker: string, assetClass: "stock" | "fii", trans
       signal: controller.signal,
     });
     if (!response.ok) throw Error("B3 indisponível no momento.");
-    const body = (await response.json()) as Partial<B3Response>;
-    if (body.ticker !== ticker || body.source !== "B3" || !Array.isArray(body.events) || !body.fetchedAt) throw Error("Resposta B3 inválida.");
+    let body: Partial<B3Response>;
+    try {
+      body = (await response.json()) as Partial<B3Response>;
+    } catch (e) {
+      if (timedOut || signal?.aborted) throw e;
+      // T-0021 (T-0015 MENOR 1): corpo que não é JSON (página de erro de proxy) vira a mensagem da produção.
+      throw Error("Resposta B3 inválida.");
+    }
+    if (!body || body.ticker !== ticker || body.source !== "B3" || !Array.isArray(body.events) || !body.fetchedAt) throw Error("Resposta B3 inválida.");
     return body as B3Response;
   } catch (e) {
     if (timedOut) throw Error("B3 indisponível no momento.");
