@@ -66,8 +66,9 @@ await test('[M-C] tela de bloqueio: "Continuar sem sincronizar" libera o app sem
  srv.docs.set('months/2026-01',{payload:fakeEncrypted,month_key:'2026-01',updated_at:'2026-01-02T00:00:00Z'});
  await loginUntilBlocked();
  await click('Continuar sem sincronizar');
- await until(()=>!!document.querySelector('.account-bar'),'app liberado');
- assert.match(document.querySelector('.account-bar')!.textContent??'',/VALORUM · gate/);
+ // Casca da paridade A: a barra de conta virou o cabeçalho do App (.v-header), com saudação e "Sair e bloquear".
+ await until(()=>!!document.querySelector('.v-header'),'app liberado');
+ assert.match(document.querySelector('.v-header')!.textContent??'',/gate\./);assert.ok(findButton('Sair e bloquear'));
  assert.ok(!text().includes('Sincronização indisponível nesta conta'));
  assert.equal(dataKey(),undefined,'nenhuma chave em memória');
  assert.equal(srv.keyringWrites,0,'nenhuma chave gravada');assert.equal(srv.writes.length,0,'nada enviado');
@@ -87,7 +88,7 @@ await test('[M-C][M-A] tela de bloqueio: "Tentar de novo" relê o usuário; abre
  srv.metadata={valorum_keyring:other.keyring,valorum_e2ee_state:await sealMigrationState(other.dataKey,USER,true)};
  (globalThis as any).__otherKey=other.dataKey;
  await click('Tentar de novo');
- await until(()=>!!document.querySelector('.account-bar'),'app liberado depois de tentar de novo');
+ await until(()=>!!document.querySelector('.v-header'),'app liberado depois de tentar de novo');
  assert.equal(srv.getUserCalls,reads+2,'releu o usuário a cada tentativa');
  assert.equal(srv.keyringWrites,0,'nenhuma chave gravada por cima');
  assert.ok(!text().includes('Guarde seu código de recuperação'),'não criou chave nova');
@@ -103,6 +104,9 @@ await test('[M-B] RevisionRollback da sincronização abre a tela de reconcilia�
  srv.docs.set('months/2026-08',{payload:await seal(1,9),month_key:'2026-08',updated_at:'2026-12-01T00:00:00Z'});
  srv.writes.length=0;online=true;localStorage.setItem('valorum-auto-'+USER,'true');
  await mount(<App/>);
+ // Casca da paridade A: o painel de dados abre em janela; o aviso do topo leva até ele pelo botão "Revisar".
+ await until(()=>!!document.querySelector('.v-warning')&&text().includes('months/2026-08'),'aviso no topo do app');
+ await click('Revisar');
  await until(()=>text().includes('A nuvem devolveu uma versão mais antiga de 2026-08'),'tela de reconciliação');
  assert.match(text(),/Revisão na nuvem1/);assert.match(text(),/Revisão já vista neste aparelho2/);
  assert.equal(srv.writes.length,0,'nada gravado antes da escolha');

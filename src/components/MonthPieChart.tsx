@@ -13,10 +13,10 @@ interface Slice {
 }
 
 const PALETTE: Record<string, string> = {
-  fixos: "#152c49",
-  variaveis: "#b6995d",
-  investido: "#2563eb",
-  sobra: "#6e8b9b",
+  // Cores da produção 25/10.
+  fixos: "#0C1A2E",
+  variaveis: "#C9A35A",
+  sobra: "#1E7A55",
 };
 
 export default function MonthPieChart({ summary, monthLabel }: Props) {
@@ -73,7 +73,7 @@ export default function MonthPieChart({ summary, monthLabel }: Props) {
         </div>
       ) : (
         <div className="flex flex-col items-center gap-5">
-          {total > base ? <p className="rounded-lg bg-rose-50 p-4 text-sm text-rose-800 max-w-xs">Despesas superam as entradas em <strong>{fmtBRL(total-base)}</strong>. As porcentagens ao lado excedem 100% da renda.</p> : <svg viewBox="0 0 200 200" className="w-44 h-44 shrink-0">
+          {total > base ? <p className="rounded-lg bg-rose-50 p-4 text-sm text-rose-800 max-w-xs">Despesas superam as entradas em <strong>{fmtBRL(total-base)}</strong>. As porcentagens ao lado excedem 100% da renda.</p> : <svg viewBox="0 0 200 200" className="w-52 h-52 shrink-0" role="img" aria-label="Distribuição da renda mensal">
             {arcs.map((a, i) => {
               const mid = (a.start + a.end) / 2;
               const ang = mid * 2 * Math.PI - Math.PI / 2;
@@ -87,7 +87,7 @@ export default function MonthPieChart({ summary, monthLabel }: Props) {
                       y={ly}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fill={a.color === "#152c49" ? "#ffffff" : "#08172b"}
+                      fill={a.color === PALETTE.fixos ? "#ffffff" : "#08172b"}
                       style={{ fontSize: "11px", fontWeight: 700 }}
                     >
                       {a.pct.toFixed(1)}%
@@ -96,6 +96,9 @@ export default function MonthPieChart({ summary, monthLabel }: Props) {
                 </g>
               );
             })}
+            <circle cx="100" cy="100" r="54" fill="white" />
+            <text x="100" y="94" textAnchor="middle" fontSize="10" fill="#5E6675">Renda do mês</text>
+            <text x="100" y="113" textAnchor="middle" fontSize="13" fill="#0C1A2E">{fmtBRL(base)}</text>
           </svg>}
 
           <div className="flex-1 w-full space-y-1.5">

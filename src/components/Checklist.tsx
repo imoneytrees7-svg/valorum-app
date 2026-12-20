@@ -9,7 +9,7 @@ interface Props {
 const items: { key: keyof Pick<ChecklistState, "paid_self_first" | "lived_three_steps_below" | "reinvested_dividends">; label: string }[] = [
   { key: "paid_self_first", label: "Eu me paguei primeiro assim que o dinheiro caiu?" },
   { key: "lived_three_steps_below", label: "Aceitei viver 3 degraus abaixo este mês sem compensações emocionais?" },
-  { key: "reinvested_dividends", label: "Reeginvesti todos os dividendos e juros que recebi?" },
+  { key: "reinvested_dividends", label: "Reinvesti todos os dividendos e juros que recebi?" },
 ];
 
 export default function Checklist({ state, onChange }: Props) {

@@ -38,7 +38,17 @@ export function computeSummary(data: MonthData): BudgetSummary {
   };
 }
 
+// Ocultar/mostrar valores (produção 25/10): a escolha vale para toda a tela enquanto a sessão durar.
+let maskedValues = false;
+export function setMaskedValues(masked: boolean): void {
+  maskedValues = masked;
+}
+export function valuesMasked(): boolean {
+  return maskedValues;
+}
+
 export function fmtBRL(value: number): string {
+  if (maskedValues) return "R$ ••••••";
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",

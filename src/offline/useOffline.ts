@@ -42,10 +42,11 @@ export function useOffline() {
     timer.current=setTimeout(()=>void sync(),1200);return()=>clearTimeout(timer.current);
   },[queueSignature,ready,online,auto,sync]);
   // Each edit is committed locally before displaying the successful value.
-  const save=useCallback(async(table:Table,row:Row)=>{
+  // Retorna true quando gravou (a produção usa o retorno para avisar falhas no lançamento rápido).
+  const save=useCallback(async(table:Table,row:Row):Promise<boolean>=>{
     setSaving(n=>n+1);
-    try{await edit(table,row);await refresh();setError('');channel.current?.postMessage('refresh');}
-    catch{setError('Falha ao salvar neste dispositivo. A última alteração não foi gravada. Exporte um backup e verifique o espaço disponível.');}
+    try{await edit(table,row);await refresh();setError('');channel.current?.postMessage('refresh');return true;}
+    catch{setError('Falha ao salvar neste dispositivo. A última alteração não foi gravada. Exporte um backup e verifique o espaço disponível.');return false;}
     finally{setSaving(n=>n-1);}
   },[refresh]);
   useEffect(()=>{const handler=(e:BeforeUnloadEvent)=>{if(saving){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler);},[saving]);

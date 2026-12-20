@@ -1,144 +1,377 @@
-import {projectInstallments} from './lib/installments';
-import BrandLogo from './components/BrandLogo';
-import { calendarMonth, calendarSlots } from './lib/calendar';
-import { createCalendar } from './offline/store';
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Bell, Check, ChevronRight, Copy, Database, Eye, EyeOff, Lock, Plus, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
+import { projectInstallments } from "./lib/installments";
+import { calendarSlots } from "./lib/calendar";
+import { setMaskedValues } from "./lib/calc";
+import {
+  BUSINESS_SECTIONS, PERSONAL_SECTIONS, addQuickEntry, buildNotifications, defaultEntryDate, greeting, hashForView, monthForDate,
+  monthIndex, monthSummaryText, referenceMonth, removeQuickEntry, routeFromHash, searchTargets, sectionOf,
+  type QuickBlock, type QuickKind, type Section,
+} from "./lib/navigation";
+import { createCalendar, allEntries } from "./offline/store";
 import { type MonthData, type MonthRecord, type ChecklistState, defaultDataForMonth, emptyChecklist } from "./lib/types";
 import { type BizMonthData, type BizKpis, type BizMonthRecord, emptyBizMonthData, emptyBizKpis } from "./lib/bizTypes";
-import Sidebar from "./components/Sidebar";
 import MonthView from "./components/MonthView";
 import DashboardAnual from "./components/DashboardAnual";
-
 import FinancialForecast from "./components/FinancialForecast";
 import BizMonthView from "./components/BizMonthView";
 import BizDashboardAnual from "./components/BizDashboardAnual";
+import Overview from "./components/Overview";
+import QuickEntryDialog, { type QuickEntryInput } from "./components/QuickEntryDialog";
+import Dialog from "./components/shell/Dialog";
+import MainNav from "./components/shell/MainNav";
+import AppLoader from "./components/shell/AppLoader";
 import { useOffline } from "./offline/useOffline";
 import OfflinePanel from "./offline/OfflinePanel";
+import { account } from "./auth/vault";
+import "./components/shell/shell.css";
+
 type Env = "pessoal" | "empresarial";
-export default function App() {
-  const state=useOffline();
-  const [env,setEnv]=useState<Env>("pessoal");
-  const [activeView,setActiveView]=useState("dashboard");
-  const [bizActiveView,setBizActiveView]=useState("biz_dashboard");
-  const [year,setYear]=useState(2026);
-  const [creating,setCreating]=useState(false);
-  const slots=calendarSlots(state.entries.map(e=>e.row.month_key));
-  const changeYear=(value:number)=>{setYear(value);setActiveView('dashboard');setBizActiveView('biz_dashboard');};
-  const addYear=async()=>{setCreating(true);try{await createCalendar(nextYear);await state.refresh();changeYear(nextYear);state.setError('');}catch{state.setError('Não foi possível criar o calendário. Tente novamente.');}finally{setCreating(false);}};
-  const find=(table:string,key:string)=>state.entries.find(e=>e.table===table&&e.row.month_key===key)?.row;
-  const allMonths:MonthRecord[]=projectInstallments(slots.map(meta=>{const row=find('months',meta.key);return {id:String(row?.id??meta.key),month_key:meta.key,label:meta.label,year:meta.year,active:meta.active,data:{...defaultDataForMonth(meta.key,meta.active),...(row?.data as MonthData??{})}};}));
-  const years=[...new Set(allMonths.map(m=>m.year))];
-  const nextYear=Math.max(...years)+1;
-  const allBizMonths:BizMonthRecord[]=slots.map(meta=>{const row=find('biz_months',meta.key);const k=find('biz_kpis',meta.key);return {id:String(row?.id??meta.key),month_key:meta.key,label:meta.label,year:meta.year,data:{...emptyBizMonthData(),...(row?.data as BizMonthData??{})},kpis:{...emptyBizKpis(),...(k?.kpis as BizKpis??{})}};});
-  const checklists=Object.fromEntries(allMonths.map(meta=>[meta.month_key,{...emptyChecklist(meta.month_key),...find('checklist_state',meta.month_key)} as ChecklistState]));
-  const months=allMonths.filter(m=>m.year===year);
-  const bizMonths=allBizMonths.filter(m=>m.year===year);
-  const saving=state.saving>0, bizSaving=saving, bizLoading=false, error='';
-  const lastSavedAt=state.entries.length?new Date(Math.max(...state.entries.map(e=>Date.parse(e.changedAt)))).toLocaleTimeString('pt-BR'):null;
-  const bizLastSavedAt=lastSavedAt;
-  const handleDataChange=(key:string,data:MonthData)=>{const m=allMonths.find(m=>m.month_key===key)!;void state.save('months',{month_key:key,label:m.label,year:m.year,active:m.active,data});};
-  const handleChecklistChange=(key:string,c:ChecklistState)=>{void state.save('checklist_state',{month_key:key,paid_self_first:c.paid_self_first,lived_three_steps_below:c.lived_three_steps_below,reinvested_dividends:c.reinvested_dividends});};
-  const handleBizDataChange=(key:string,data:BizMonthData)=>{const m=allBizMonths.find(m=>m.month_key===key)!;void state.save('biz_months',{month_key:key,label:m.label,year:m.year,data});};
-  const handleBizKpisChange=(key:string,kpis:BizKpis)=>{void state.save('biz_kpis',{month_key:key,kpis});};
-  // --- Environment switching ---
-  const handleEnvChange = ((newEnv: Env) => {
-    setEnv(newEnv);
-    if (newEnv === "empresarial") {
-      setBizActiveView("biz_dashboard");
-    } else {
-      setActiveView("dashboard");
-    }
+type Modal = null | "actions" | "data" | "search" | "notifications";
+type Props = { username?: string; onLock?: () => void; onSecurity?: () => void; onAdmin?: () => void };
+
+// Seções que já existem nesta base. Patrimônio (T-0015) e Cartões (T-0016) entram quando forem implementados;
+// até lá, "investments" abre o mês de referência (onde ficam os saldos de investimento) e "cards" é ignorado.
+const AVAILABLE_SECTIONS = new Set<Section>(["overview", "months", "audit"]);
+const available = (view: string) => view !== "investments" && view !== "cards";
+
+// Casca da produção web (25/10): cabeçalho com saudação, seções principais, busca, notificações,
+// ocultar valores, barra de contexto (ano, mês de referência, ambiente), avisos, trilho de meses,
+// rodapé de sincronização, janelas (mais ações, dados, busca, notificações) e lançamento rápido.
+export default function App({ username, onLock, onSecurity, onAdmin }: Props = {}) {
+  const state = useOffline();
+  const user = account();
+  const [env, setEnv] = useState<Env>("pessoal");
+  const [view, setView] = useState("overview");
+  const [bizView, setBizView] = useState("biz_dashboard");
+  const [year, setYear] = useState(() => new Date().getFullYear());
+  const [selected, setSelected] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [modal, setModal] = useState<Modal>(null);
+  const [query, setQuery] = useState("");
+  const [register, setRegister] = useState<QuickKind | null>(null);
+  const [toast, setToast] = useState("");
+  const [undo, setUndo] = useState<{ key: string; block: QuickBlock; id: string } | null>(null);
+  const [masked, setMasked] = useState(() => {
+    const value = sessionStorage.getItem("valorum-hide-" + user.user_id) === "true";
+    setMaskedValues(value);
+    return value;
   });
+  const [read, setRead] = useState<string[]>([]);
 
-  if (!state.ready) return <main className="p-8"><OfflinePanel state={state}/><p>Abrindo dados salvos…</p></main>;
+  const slots = calendarSlots(state.entries.map((e) => e.row.month_key));
+  const find = (table: string, key: string) => state.entries.find((e) => e.table === table && e.row.month_key === key)?.row;
+  const allMonths: MonthRecord[] = projectInstallments(slots.map((meta) => {
+    const row = find("months", meta.key);
+    return { id: String(row?.id ?? meta.key), month_key: meta.key, label: meta.label, year: meta.year, active: meta.active, data: { ...defaultDataForMonth(meta.key, meta.active), ...((row?.data as MonthData) ?? {}) } };
+  }));
+  const allMonthsRef = useRef(allMonths);
+  allMonthsRef.current = allMonths;
+  const years = [...new Set(allMonths.map((m) => m.year))];
+  const nextYear = Math.max(...years) + 1;
+  const months = allMonths.filter((m) => m.year === year);
+  const now = new Date();
+  const reference = referenceMonth(months, allMonths, selected, year, now);
+  const allBizMonths: BizMonthRecord[] = slots.map((meta) => {
+    const row = find("biz_months", meta.key);
+    const kpis = find("biz_kpis", meta.key);
+    return { id: String(row?.id ?? meta.key), month_key: meta.key, label: meta.label, year: meta.year, data: { ...emptyBizMonthData(), ...((row?.data as BizMonthData) ?? {}) }, kpis: { ...emptyBizKpis(), ...((kpis?.kpis as BizKpis) ?? {}) } };
+  });
+  const bizMonths = allBizMonths.filter((m) => m.year === year);
+  const checklists = Object.fromEntries(allMonths.map((m) => [m.month_key, { ...emptyChecklist(m.month_key), ...find("checklist_state", m.month_key) } as ChecklistState]));
+  const saving = state.saving > 0;
+  const lastSavedAt = state.entries.length ? new Date(Math.max(...state.entries.map((e) => Date.parse(e.changedAt)))).toLocaleTimeString("pt-BR") : null;
 
-  const activeMonth = months.find((m) => m.month_key === activeView);
-  const showAdvisor = env === "pessoal" && activeView !== "dashboard" && activeMonth;
+  // Grava um mês pessoal recusando conflito pendente e falha de gravação (mensagens da produção).
+  const saveMonth = async (key: string, data: MonthData) => {
+    const month = allMonths.find((m) => m.month_key === key);
+    if (!month) throw Error("Crie o calendário deste mês antes de salvar.");
+    if (state.entries.some((e) => e.table === "months" && e.row.month_key === key && e.conflict !== undefined)) throw Error("Resolva o conflito deste mês em Dados e sincronização.");
+    if (!(await state.save("months", { month_key: key, label: month.label, year: month.year, active: month.active, data }))) throw Error("A alteração não foi salva. Confira o painel de dados.");
+  };
+  const handleDataChange = (key: string, data: MonthData) => { saveMonth(key, data).catch((e: Error) => state.setError(e.message)); };
+  const handleChecklistChange = (key: string, c: ChecklistState) => { void state.save("checklist_state", { month_key: key, paid_self_first: c.paid_self_first, lived_three_steps_below: c.lived_three_steps_below, reinvested_dividends: c.reinvested_dividends }); };
+  const handleBizDataChange = (key: string, data: BizMonthData) => { const m = allBizMonths.find((x) => x.month_key === key)!; void state.save("biz_months", { month_key: key, label: m.label, year: m.year, data }); };
+  const handleBizKpisChange = (key: string, kpis: BizKpis) => { void state.save("biz_kpis", { month_key: key, kpis }); };
 
-  // Business active month
-  const bizMonthKey = bizActiveView.startsWith("biz_") ? bizActiveView.replace("biz_", "") : "";
-  const activeBizMonth = bizMonths.find((m) => m.month_key === bizMonthKey);
+  const changeYear = (value: number) => { setYear(value); setSelected(""); setView("dashboard"); setBizView("biz_dashboard"); };
+  const addYear = async () => {
+    setCreating(true);
+    try { await createCalendar(nextYear); await state.refresh(); changeYear(nextYear); state.setError(""); }
+    catch { state.setError("Não foi possível criar o calendário. Tente novamente."); }
+    finally { setCreating(false); }
+  };
+  const openMonth = (key: string) => { setSelected(key); setView(key); setBizView("biz_" + key); };
+  // Navegação central: seções, chaves de mês e "dashboard" (consolidado). Atualiza o hash como a produção.
+  const open = (target: string) => {
+    const month = monthIndex(target) ? allMonths.find((m) => m.month_key === target) : undefined;
+    let destination = target;
+    if (month) { setYear(month.year); openMonth(target); }
+    else if (target === "months" || !available(target)) {
+      destination = reference?.month_key ?? "dashboard";
+      if (reference) openMonth(reference.month_key);
+    } else setView(target);
+    window.history.replaceState(null, "", "#" + hashForView(destination));
+    setModal(null);
+  };
+
+  useEffect(() => {
+    if (!state.ready) return;
+    const apply = () => {
+      const route = routeFromHash(window.location.hash);
+      if (!route || !available(route.view)) return;
+      if (route.month) {
+        const month = allMonthsRef.current.find((m) => m.month_key === route.month);
+        if (!month) return;
+        setYear(month.year); setSelected(route.month); setView(route.month);
+      } else setView(route.view);
+    };
+    apply();
+    window.addEventListener("hashchange", apply);
+    return () => window.removeEventListener("hashchange", apply);
+  }, [state.ready]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName ?? "";
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(tag))) {
+        e.preventDefault(); setModal("search"); setQuery("");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // Botão voltar do Android (useNative dispara valorum:back): fecha a janela aberta ou volta à visão geral.
+  const backRef = useRef<() => void>(() => {});
+  backRef.current = () => {
+    if (register) setRegister(null);
+    else if (modal) setModal(null);
+    else { setView("overview"); setBizView("biz_dashboard"); window.history.replaceState(null, "", "#dashboard"); window.scrollTo({ top: 0 }); }
+  };
+  useEffect(() => {
+    const back = () => backRef.current();
+    window.addEventListener("valorum:back", back);
+    return () => window.removeEventListener("valorum:back", back);
+  }, []);
+
+  // Sem calendário no ano atual (ex.: virada de ano sem criar o calendário), abre o ano mais recente existente.
+  const yearSignature = years.join(",");
+  useEffect(() => {
+    if (state.ready && years.length && !years.includes(year)) setYear(years[years.length - 1]);
+  }, [state.ready, yearSignature, year]);
+
+  const toggleMask = () => { const next = !masked; setMaskedValues(next); setMasked(next); sessionStorage.setItem("valorum-hide-" + user.user_id, String(next)); };
+
+  if (!state.ready || !reference) return <AppLoader label={state.error || undefined} error={!!state.error} />;
+
+  const section = sectionOf(view);
+  const activeMonth = months.find((m) => m.month_key === view);
+  const activeBizMonth = bizMonths.find((m) => "biz_" + m.month_key === bizView);
+  const notices = buildNotifications(state.online, state.entries, reference);
+  const unread = notices.filter((n) => !read.includes(n.id)).length;
+  const results = searchTargets(allMonths, query, available);
+  const hasConflict = state.entries.some((e) => e.conflict !== undefined);
+  const navItems = (env === "pessoal" ? PERSONAL_SECTIONS : BUSINESS_SECTIONS).filter(([id]) => AVAILABLE_SECTIONS.has(id));
+  const displayName = username ?? user.username ?? undefined;
+
+  const submitQuick = async (input: QuickEntryInput) => {
+    const target = monthForDate(allMonths, input.date);
+    if (!target) throw Error("Crie o calendário do mês escolhido antes de registrar.");
+    const result = addQuickEntry(target.data, { ...input, id: crypto.randomUUID(), kind: register! });
+    await saveMonth(target.month_key, result.data);
+    setUndo({ key: target.month_key, block: result.block, id: result.id });
+    setToast(register === "income" ? "Receita registrada." : "Despesa registrada.");
+  };
+  const undoQuick = async () => {
+    if (!undo) return;
+    try {
+      const entry = (await allEntries()).find((e) => e.table === "months" && e.row.month_key === undo.key);
+      if (!entry || entry.conflict !== undefined) throw Error("Revise o registro no mês antes de desfazer.");
+      await saveMonth(undo.key, removeQuickEntry(entry.row.data as MonthData, undo.block, undo.id));
+      setUndo(null);
+      setToast("Lançamento desfeito.");
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : "Não foi possível desfazer.");
+    }
+  };
+  const copySummary = () => {
+    const done = () => { setToast("Resumo copiado."); setUndo(null); setModal(null); };
+    const fail = () => setToast("Não foi possível copiar. Verifique a permissão do navegador.");
+    if (!navigator.clipboard) return fail();
+    navigator.clipboard.writeText(monthSummaryText(reference)).then(done, fail);
+  };
 
   return (
-    <div className={`valorum-app min-h-screen flex flex-col ${env === "empresarial" ? "bg-slate-100" : "bg-slate-50"}`}>
-      <Sidebar
-        env={env}
-        onEnvChange={handleEnvChange}
-        months={months}
-        bizMonths={bizMonths}
-        activeView={env === "pessoal" ? activeView : bizActiveView}
-        onSelect={env === "pessoal" ? setActiveView : setBizActiveView}
-      />
-
-      <main className="flex-1 min-w-0">
-        <header className="valorum-masthead">
-          <div className="valorum-main-brand"><h1><BrandLogo /></h1><p className="valorum-tagline">Clareza para decidir. Disciplina para prosperar.</p></div>
-        </header>
-        <div className={`mx-auto p-3 md:p-6 ${env === "empresarial" ? "max-w-6xl" : showAdvisor ? "max-w-[1280px]" : "max-w-5xl"}`}>
-          <OfflinePanel state={state} />
-          <div className="valorum-calendar mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
-            <label className="text-sm font-semibold">Calendário <select aria-label="Ano do calendário" className="ml-2 rounded border p-2" value={year} onChange={e=>changeYear(Number(e.target.value))}>{years.map(y=><option key={y} value={y}>{y}</option>)}</select></label>
-            <button disabled={creating} onClick={()=>void addYear()} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{creating?'Criando…':`+ Criar calendário de ${nextYear}`}</button>
-            <p className="w-full text-xs text-slate-500">Consolidado de {year} • {months.length} meses. Meses novos começam sem valores. As parcelas já incluídas nas faturas não são somadas novamente.</p>
+    <div className={`valorum-app v-app ${masked ? "v-private" : ""}`}>
+      <div className="v-sheet">
+        <header className="v-header">
+          <button className="v-brand" onClick={() => open("overview")} aria-label="Valorum — Visão geral">
+            <span className="v-brand-mark"><img src="/brand/symbol.svg" alt="Símbolo Valorum" width="1344" height="888" /></span>
+            <span>
+              <b>VALORUM {!state.online && <em>Offline</em>}</b>
+              <strong>{greeting(now)}, {displayName ?? "bem-vindo"}.</strong>
+            </span>
+          </button>
+          <MainNav items={navItems} active={section} onSelect={(s) => open(s)} />
+          <div className="v-header-tools">
+            <button className="v-icon" aria-label="Buscar na Valorum" title="Buscar (Ctrl+K)" onClick={() => { setModal("search"); setQuery(""); }}><Search size={20} /></button>
+            <button className="v-bell" aria-label={`Notificações: ${unread} não lidas`} onClick={() => setModal("notifications")}><Bell size={19} />{unread > 0 && <b>{unread}</b>}</button>
+            <button className="v-icon" aria-label={masked ? "Mostrar valores" : "Ocultar valores"} onClick={toggleMask}>{masked ? <Eye size={19} /> : <EyeOff size={19} />}</button>
+            <button className="v-lock" onClick={onLock ?? (() => location.reload())}><Lock size={16} /><span>Sair e bloquear</span></button>
           </div>
-          {/* Personal environment */}
-          {env === "pessoal" && (
-            <>
-              {error && (
-                <div className="mb-4 px-3 py-2 bg-rose-50 border border-rose-200 rounded text-rose-700 text-xs">{error}</div>
-              )}
-              {activeView === "audit" ? <FinancialForecast key={year} months={months} onSave={handleDataChange}/> : activeView === "dashboard" ? (
-                <DashboardAnual months={months} />
-              ) : activeMonth ? (
-                <div>
-                  <div>
-                    <MonthView
-                      monthLabel={`${activeMonth.label} de ${year}`}
-                      onOpenForecast={()=>setActiveView("audit")}
-                      monthKey={activeMonth.month_key}
-                      previous={allMonths.find(m=>{const a=calendarMonth(activeMonth.month_key),b=calendarMonth(m.month_key);return a&&b&&a.year*12+a.month-1===b.year*12+b.month;})}
-                      data={activeMonth.data}
-                      checklist={checklists[activeMonth.month_key]}
-                      onDataChange={(d) => handleDataChange(activeMonth.month_key, d)}
-                      onChecklistChange={(c) => handleChecklistChange(activeMonth.month_key, c)}
-                      saving={saving}
-                      lastSavedAt={lastSavedAt}
-                    />
-                  </div>
-
-                </div>
-              ) : (
-                <div className="text-center py-20 text-slate-400 text-sm">Selecione uma aba.</div>
-              )}
-            </>
-          )}
-
-          {/* Business environment */}
-          {env === "empresarial" && (
-            <>
-              {bizLoading ? (
-                <div className="flex items-center justify-center py-20">
-                  <div className="text-slate-500 text-sm">Carregando dados empresariais...</div>
-                </div>
-              ) : bizActiveView === "biz_dashboard" ? (
-                <BizDashboardAnual months={bizMonths} />
-              ) : activeBizMonth ? (
-                <BizMonthView
-                  monthLabel={`${activeBizMonth.label} de ${year}`}
-                  data={activeBizMonth.data}
-                  kpis={activeBizMonth.kpis}
-                  onDataChange={(d) => handleBizDataChange(activeBizMonth.month_key, d)}
-                  onKpisChange={(k) => handleBizKpisChange(activeBizMonth.month_key, k)}
-                  saving={bizSaving}
-                  lastSavedAt={bizLastSavedAt}
-                />
-              ) : (
-                <div className="text-center py-20 text-slate-400 text-sm">Selecione um mês.</div>
-              )}
-            </>
-          )}
+        </header>
+        <div className="v-context-bar">
+          <div className="v-context-left">
+            <label>Ano<select aria-label="Ano do calendário" value={year} onChange={(e) => changeYear(Number(e.target.value))}>{years.map((y) => <option key={y}>{y}</option>)}</select></label>
+            <label>Mês de referência<select aria-label="Mês de referência" value={reference.month_key} onChange={(e) => { setSelected(e.target.value); if (section === "months") openMonth(e.target.value); }}>{months.map((m) => <option key={m.month_key} value={m.month_key}>{m.label}</option>)}</select></label>
+            <div className="v-context-env">
+              <button aria-pressed={env === "pessoal"} onClick={() => setEnv("pessoal")}>Pessoal</button>
+              <button aria-pressed={env === "empresarial"} onClick={() => setEnv("empresarial")}>Empresarial</button>
+            </div>
+          </div>
+          <div className="v-context-actions">
+            <button disabled={creating} onClick={() => void addYear()}><Plus size={15} />{creating ? "Criando…" : `Criar calendário de ${nextYear}`}</button>
+            <button onClick={() => setModal("data")}><Database size={15} />Dados e sincronização</button>
+            {onSecurity && <button onClick={onSecurity}><ShieldCheck size={15} />Segurança</button>}
+            {onAdmin && <button onClick={onAdmin}>Convites e cadastros</button>}
+          </div>
         </div>
-      </main>
+        {(state.error || hasConflict) && (
+          <div role="alert" className="v-warning">
+            <span>{state.error || "Existem alterações em outro dispositivo para revisar."}</span>
+            <button onClick={() => setModal("data")}>Revisar</button>
+          </div>
+        )}
+        {section === "months" && (
+          <div className="v-month-rail" aria-label="Meses do ano">
+            {months.map((m) => (
+              <button key={m.month_key} aria-pressed={(env === "pessoal" ? view : bizView) === (env === "pessoal" ? m.month_key : "biz_" + m.month_key)} onClick={() => openMonth(m.month_key)}>{m.label}</button>
+            ))}
+            <button aria-pressed={view === "dashboard"} onClick={() => { setView("dashboard"); setBizView("biz_dashboard"); }}>Consolidado dos meses</button>
+          </div>
+        )}
+        <main className="v-content" key={env + "-" + section}>
+          {env === "pessoal" ? (
+            view === "overview" ? (
+              <Overview month={reference} months={allMonths} username={displayName ?? ""} state={state} masked={masked} onMask={toggleMask} onOpen={open} onRegister={setRegister} onMore={() => setModal("actions")} />
+            ) : view === "audit" ? (
+              <FinancialForecast key={year} months={months} onSave={handleDataChange} />
+            ) : view === "dashboard" ? (
+              <DashboardAnual months={months} />
+            ) : activeMonth ? (
+              <MonthView
+                monthLabel={`${activeMonth.label} de ${year}`}
+                onOpenForecast={() => open("audit")}
+                monthKey={activeMonth.month_key}
+                previous={allMonths.find((m) => monthIndex(m.month_key) === monthIndex(activeMonth.month_key) - 1)}
+                data={activeMonth.data}
+                checklist={checklists[activeMonth.month_key]}
+                onDataChange={(d) => handleDataChange(activeMonth.month_key, d)}
+                onChecklistChange={(c) => handleChecklistChange(activeMonth.month_key, c)}
+                saving={saving}
+                lastSavedAt={lastSavedAt}
+              />
+            ) : null
+          ) : section === "months" && activeBizMonth ? (
+            <BizMonthView
+              monthLabel={`${activeBizMonth.label} de ${year}`}
+              data={activeBizMonth.data}
+              kpis={activeBizMonth.kpis}
+              onDataChange={(d) => handleBizDataChange(activeBizMonth.month_key, d)}
+              onKpisChange={(k) => handleBizKpisChange(activeBizMonth.month_key, k)}
+              saving={saving}
+              lastSavedAt={lastSavedAt}
+            />
+          ) : (
+            <div>
+              <div className="v-page-title">
+                <div>
+                  <span className="v-eyebrow">AMBIENTE EMPRESARIAL</span>
+                  <h1>Clareza para o seu negócio</h1>
+                  <p>Contas, fluxo de caixa e indicadores em uma visão integrada.</p>
+                </div>
+                <button className="v-pill" onClick={() => open("months")}>Abrir mês <ChevronRight size={16} /></button>
+              </div>
+              <BizDashboardAnual months={bizMonths} />
+            </div>
+          )}
+        </main>
+        <footer className="v-footer">
+          <span>VALORUM <i /> Gestão financeira e patrimonial</span>
+          <button onClick={() => setModal("data")}>
+            <ShieldCheck size={14} />
+            {state.syncing ? "Sincronizando…" : state.online ? (state.entries.some((e) => e.dirty) ? "Alterações aguardando sincronização" : "Dados salvos neste dispositivo") : "Offline · cópia local criptografada"}
+          </button>
+        </footer>
+      </div>
+      {modal === "actions" && (
+        <Dialog title="Mais ações" onClose={() => setModal(null)}>
+          <div className="v-command-results">
+            <button disabled={!state.online || state.syncing} onClick={() => { void state.sync(); setModal(null); }}>Sincronizar agora <RefreshCw size={17} /></button>
+            <button onClick={() => setModal("data")}>Backup e histórico <Database size={17} /></button>
+            <button onClick={copySummary}>Copiar resumo do mês <Copy size={17} /></button>
+            <button onClick={() => { setQuery(""); setModal("search"); }}>Buscar na Valorum <Search size={17} /></button>
+          </div>
+        </Dialog>
+      )}
+      {modal === "data" && <Dialog title="Dados e sincronização" onClose={() => setModal(null)}><OfflinePanel state={state} /></Dialog>}
+      {modal === "search" && (
+        <Dialog title="Buscar na Valorum" onClose={() => setModal(null)}>
+          <div className="v-command-input">
+            <Search size={20} />
+            <input
+              aria-label="Buscar páginas e lançamentos"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Busque uma página, mês ou lançamento…"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && results[0]) { e.preventDefault(); open(results[0].view); }
+                if (e.key === "ArrowDown") { e.preventDefault(); document.querySelector<HTMLButtonElement>(".v-command-results button")?.focus(); }
+              }}
+            />
+          </div>
+          <div
+            className="v-command-results"
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+              e.preventDefault();
+              const buttons = Array.from(e.currentTarget.querySelectorAll("button"));
+              const index = buttons.indexOf(e.target as HTMLButtonElement);
+              buttons[(index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length]?.focus();
+            }}
+          >
+            {results.map((r, i) => <button key={r.view + i} onClick={() => open(r.view)}>{r.label}<ChevronRight size={16} /></button>)}
+            {!results.length && <p className="v-empty">Nenhum resultado encontrado.</p>}
+          </div>
+        </Dialog>
+      )}
+      {modal === "notifications" && (
+        <Dialog title="Notificações" onClose={() => setModal(null)}>
+          <div className="v-card-top">
+            <p className="v-subtle">Avisos do mês de {reference.label.toLowerCase()}</p>
+            <button className="v-text-button" onClick={() => setRead(notices.map((n) => n.id))}><Check size={15} />Marcar todas como lidas</button>
+          </div>
+          <div className="v-alert-list">
+            {notices.map((n) => (
+              <button key={n.id} className={read.includes(n.id) ? "read" : ""} onClick={() => { setRead((r) => [...r, n.id]); if (n.view === "data") setModal("data"); else open(n.view); }}>
+                <span className="v-alert-dot" />
+                <span><strong>{n.title}</strong><small>{n.detail}</small></span>
+                <ChevronRight size={16} />
+              </button>
+            ))}
+            {!notices.length && <p className="v-empty">Nenhum aviso para revisar neste mês.</p>}
+          </div>
+        </Dialog>
+      )}
+      {register && <QuickEntryDialog kind={register} defaultDate={defaultEntryDate(reference.month_key, now)} onClose={() => setRegister(null)} onSubmit={submitQuick} />}
+      {toast && (
+        <div className="v-toast" role="status">
+          <Check size={18} />
+          <span>{toast}</span>
+          {undo && <button onClick={() => void undoQuick()}>Desfazer</button>}
+          <button aria-label="Fechar aviso" onClick={() => { setToast(""); setUndo(null); }}><X size={16} /></button>
+        </div>
+      )}
     </div>
   );
 }
