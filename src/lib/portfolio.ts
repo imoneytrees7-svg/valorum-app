@@ -192,6 +192,9 @@ export function upsertPosition(data: PortfolioData, item: InvestmentLine, assetC
 }
 
 /** Registra uma movimentação no caixa de investimentos (idempotente pelo id). */
+/** Resíduo de quantidade tratado como zero (frações de cotas/ações em ponto flutuante). */
+const QUANTITY_EPSILON = 1e-9;
+
 export function applyMovement(data: PortfolioData, movement: InvestmentMovement): PortfolioData {
   if (data.investmentMovements?.some((m) => m.id === movement.id)) return data;
   if (!movement.id || !isoDate(movement.date) || !KINDS.includes(movement.kind) || !Number.isFinite(movement.amount) || movement.amount <= 0 || !Number.isFinite(movement.fees) || movement.fees < 0) throw Error("Movimentação inválida.");
@@ -213,8 +216,11 @@ export function applyMovement(data: PortfolioData, movement: InvestmentMovement)
     if (!position || !inv || inv.quantity === undefined || inv.averageCost === undefined || !quantity || quantity <= 0 || !price || price <= 0 || !Number.isFinite(quantity) || !Number.isFinite(price)) throw Error("Informe quantidade, preço e custo médio da posição.");
     if (money(quantity * price) !== money(movement.amount)) throw Error("Total da operação inconsistente.");
     const buy = movement.kind === "buy";
-    const newQuantity = inv.quantity + (buy ? quantity : -quantity);
-    if (newQuantity < 0) throw Error("Quantidade insuficiente para venda.");
+    // T-0021 (T-0015 MENOR 3): tolerância para o erro de ponto flutuante com frações (0,3 − 0,1 − 0,2 ≈ −2,8e-17);
+    // a venda total zera a quantidade em vez de ser recusada.
+    let newQuantity = inv.quantity + (buy ? quantity : -quantity);
+    if (newQuantity < -QUANTITY_EPSILON) throw Error("Quantidade insuficiente para venda.");
+    if (Math.abs(newQuantity) <= QUANTITY_EPSILON) newQuantity = 0;
     cash += buy ? -movement.amount - movement.fees : movement.amount - movement.fees;
     // Custo médio inclui os custos da compra; a venda mantém o custo médio.
     const averageCost = buy ? (inv.quantity * inv.averageCost + movement.amount + movement.fees) / newQuantity : inv.averageCost;

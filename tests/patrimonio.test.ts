@@ -74,6 +74,17 @@ test('movimentações: aporte, retirada, compra com custo médio, venda e caixa 
  assert.throws(()=>applyMovement(data,{id:'y',date:'2027-09-01',kind:'deposit',amount:0,fees:0}),/Movimentação inválida\./);
 });
 
+test('venda total fracionária (T-0021, T-0015 MENOR 3): resíduo de ponto flutuante não recusa a venda e zera a posição',()=>{
+ let data:PortfolioData={...upsertPosition(empty(),stock('f',0.3,100),'stock'),investmentCash:0};
+ data=applyMovement(data,{id:'s1',date:'2027-09-02',kind:'sell',itemId:'f',quantity:0.1,price:100,amount:10,fees:0});
+ assert.ok(0.3-0.1-0.2<0,'o caso reproduz o erro de ponto flutuante');
+ data=applyMovement(data,{id:'s2',date:'2027-09-03',kind:'sell',itemId:'f',quantity:0.2,price:100,amount:20,fees:0});
+ const f=data.investRV.find(i=>i.id==='f')!;
+ assert.equal(f.investment!.quantity,0);assert.equal(f.real,0);assert.equal(data.investmentCash,30);
+ // Vender além do que existe continua recusado.
+ assert.throws(()=>applyMovement(data,{id:'s3',date:'2027-09-04',kind:'sell',itemId:'f',quantity:0.001,price:100,amount:0.1,fees:0}),/Quantidade insuficiente para venda\./);
+});
+
 test('proventos: recebimento confere o evento, marca recebido e entra no caixa',()=>{
  const event:InvestmentEvent={id:'ev',itemId:'a',label:'Provento',perUnit:0.5,paymentDate:'2027-09-15',eligibleQuantity:10,eligibilityConfirmed:true,lead:3};
  const base:PortfolioData={...upsertPosition(empty(),stock('a',10,20),'stock'),investmentCash:0,investmentEvents:[event]};
