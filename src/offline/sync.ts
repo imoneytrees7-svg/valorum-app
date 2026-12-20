@@ -1,4 +1,4 @@
-import { TABLES, type Table, type Row, type Entry, allEntries, acceptRemote, change, same, markSynced, entryKey } from './store';
+import { TABLES, type Table, type Row, type Entry, allEntries, acceptRemote, change, same, markSynced, entryKey, acceptCloudVersion } from './store';
 import {supabase,source,apiKey} from '../lib/supabaseClient';
 import {account,dataKey,legacyAllowed,setLegacyAllowed,e2eeLocal,updateE2eeLocal,type E2eeLocal} from '../auth/vault';
 import {E2EE_SYNC} from '../crypto/e2eeConfig';
@@ -24,7 +24,10 @@ async function sealPayload(owner:string,table:Table,monthKey:unknown,body:unknow
 // C1: texto claro só é aceito na janela de migração: estado da conta (cifrado com a DEK) aberto E marca
 // local de migração concluída ausente E o mês nunca visto cifrado neste aparelho. Fora disso, erro
 // explícito antes de qualquer gravação local ou remota.
-async function openPayload(owner:string,table:Table,r:{payload:unknown;month_key:string;updated_at:string},local:E2eeLocal,seenNow:Map<string,number>):Promise<Row>{
+// `acceptOlder` (só para acceptCloudMonth): aceita UMA revisão menor, exatamente a mostrada na tela, de um
+// único mês. Essa revisão não entra em `seenNow`; quem chamou grava a revisão vista junto com a troca local.
+type AcceptOlder={where:string;rev:number};
+async function openPayload(owner:string,table:Table,r:{payload:unknown;month_key:string;updated_at:string},local:E2eeLocal,seenNow:Map<string,number>,acceptOlder?:AcceptOlder):Promise<Row>{
  const where=entryKey(table,r.month_key);
  if(!isEncryptedDocument(r.payload)){
   if(!isObject(r.payload))throw Error('Registro da nuvem em formato inválido. Sincronização interrompida; nada foi sobrescrito.');
@@ -38,35 +41,78 @@ async function openPayload(owner:string,table:Table,r:{payload:unknown;month_key
  const value=await decryptDocument(key,owner,table,r.month_key,r.payload);
  if(!isObject(value)||Object.keys(value).sort().join()!=='rev,row'||!Number.isSafeInteger(value.rev)||(value.rev as number)<1||!isObject(value.row))throw Error(`Registro cifrado da nuvem com conteúdo inválido (${where}). Sincronização interrompida; nada foi sobrescrito.`);
  const rev=value.rev as number,known=Math.max(local.seen?.[where]??0,seenNow.get(where)??0);
- if(rev<known)throw new RevisionRollback(table,r.month_key,rev,known);
+ if(acceptOlder?.where===where){
+  if(rev!==acceptOlder.rev)throw Error(RECONCILE_CHANGED);
+  return {...(value.row as Row),month_key:r.month_key,updated_at:r.updated_at};
+ }
+ if(rev<known)throw new RevisionRollback(table,r.month_key,rev,known,r.updated_at);
  seenNow.set(where,Math.max(rev,known));
  return {...(value.row as Row),month_key:r.month_key,updated_at:r.updated_at};
 }
 /**
  * M1/N3: a nuvem devolveu uma revisão menor que a já vista neste aparelho. Pode ser rollback (ataque)
  * ou um mês apagado e recriado (por exemplo, por um admin ou por uma versão antiga e depois por outro
- * aparelho, que recomeça em `rev 1`). O app não distingue os dois casos sozinho: para e indica o suporte.
+ * aparelho, que recomeça em `rev 1`). O app não distingue os dois casos sozinho: para e mostra a tela de
+ * reconciliação (T-0018), cujo padrão é manter a versão deste aparelho.
+ * `remoteUpdatedAt` é a data que o servidor informa; não é autenticada pela criptografia.
  */
 export class RevisionRollback extends Error{
- constructor(readonly table:Table,readonly monthKey:string,readonly rev:number,readonly known:number){
-  super(`A nuvem devolveu uma versão mais antiga de um registro cifrado (${table}/${monthKey}: revisão ${rev}, este aparelho já viu a ${known}). Sincronização interrompida; nada foi sobrescrito. Se esse mês foi apagado e criado de novo na nuvem, contate o suporte para conferir e reconciliar só esse mês.`);
+ constructor(readonly table:Table,readonly monthKey:string,readonly rev:number,readonly known:number,readonly remoteUpdatedAt?:string){
+  super(`A nuvem devolveu uma versão mais antiga de um registro cifrado (${table}/${monthKey}: revisão ${rev}, este aparelho já viu a ${known}). Sincronização interrompida; nada foi sobrescrito. Escolha na área de sincronização o que fazer com esse mês: manter a versão deste aparelho (recomendado) ou aceitar a da nuvem.`);
  }
 }
+export const RECONCILE_CONFIRM_ERROR='Para aceitar a versão da nuvem, digite o mês exatamente como aparece (por exemplo, 2026-06). Nada foi alterado.';
+export const RECONCILE_CHANGED='A versão deste mês mudou desde o aviso (na nuvem ou neste aparelho). Nada foi alterado; sincronize de novo para ver a situação atual.';
+export const KEEP_WITHOUT_LOCAL='Este aparelho não tem uma versão desse mês para manter. Nada foi alterado.';
+function withSyncLock(fn:()=>Promise<void>):Promise<void>{
+ if(!navigator.locks)throw new Error('Este navegador não suporta sincronização segura. Use Chrome ou Edge atualizado.');
+ return navigator.locks.request('valorum-sync-'+account().user_id,fn).then(()=>undefined);
+}
+async function assertStillKnown(rb:RevisionRollback){
+ if(((await e2eeLocal()).seen?.[entryKey(rb.table,rb.monthKey)]??0)!==rb.known)throw Error(RECONCILE_CHANGED);
+}
 /**
- * N3: procedimento de reconciliação de UM mês (uso do suporte, depois de conferir com a pessoa que o mês
- * foi de fato apagado e recriado). Esquece a revisão vista neste aparelho só para `table/monthKey`;
- * a próxima sincronização aceita a versão atual da nuvem (ainda autenticada pela chave da conta) e
- * volta a proteger esse mês a partir dela. Os outros meses continuam protegidos. Não grava nada na nuvem.
+ * T-0018 (opção padrão): "Manter a versão deste aparelho". Regrava o mês na nuvem com a linha local,
+ * cifrada, com `rev = known+1` (sealPayload usa a revisão vista + 1). Nunca aceita a versão antiga. A
+ * guarda de `updated_at` troca só a linha que gerou o aviso; se a nuvem mudou, nada é gravado.
  */
-export async function reconcileMonthRevision(table:Table,monthKey:string){
- const where=entryKey(table,monthKey);
- await updateE2eeLocal(l=>{const seen={...(l.seen??{})};delete seen[where];return {...l,seen};});
+export async function keepDeviceMonth(rb:RevisionRollback){
+ if(!E2EE_SYNC)throw Error('Criptografia da sincronização desativada.');
+ await withSyncLock(async()=>{
+  await verifyAccountKey();
+  await assertStillKnown(rb);
+  const entry=(await allEntries()).find(e=>e.key===entryKey(rb.table,rb.monthKey));
+  if(!entry)throw Error(KEEP_WITHOUT_LOCAL);
+  if(!rb.remoteUpdatedAt)throw Error(RECONCILE_CHANGED);
+  const query=`month_key=eq.${encodeURIComponent(rb.monthKey)}&updated_at=eq.${encodeURIComponent(rb.remoteUpdatedAt)}&select=*`;
+  const saved=await request(rb.table,query,'PATCH',bodyFor(rb.table,entry.row));
+  if(saved.length!==1)throw Error(RECONCILE_CHANGED);
+  await markSynced(entry,saved[0]);
+ });
+}
+/**
+ * T-0018: "Aceitar a versão da nuvem". Exige digitar o mês. Só aceita a revisão exibida na tela, e só se
+ * ela decifrar e autenticar com a chave da conta (decryptDocument). Numa única gravação local, guarda a
+ * versão deste aparelho no histórico com a marca do conflito, troca o mês e passa a proteger a partir da
+ * revisão aceita. Não grava nada na nuvem.
+ */
+export async function acceptCloudMonth(rb:RevisionRollback,typedMonth:string){
+ if(!E2EE_SYNC)throw Error('Criptografia da sincronização desativada.');
+ if(typedMonth.trim()!==rb.monthKey)throw Error(RECONCILE_CONFIRM_ERROR);
+ await withSyncLock(async()=>{
+  await verifyAccountKey();
+  await assertStillKnown(rb);
+  const where=entryKey(rb.table,rb.monthKey);
+  const rows=await request(rb.table,`month_key=eq.${encodeURIComponent(rb.monthKey)}&select=*`,'GET',undefined,{where,rev:rb.rev});
+  if(rows.length!==1)throw Error(RECONCILE_CHANGED);
+  await acceptCloudVersion(rb.table,rows[0],rb.rev,`Conflito de revisão: versão da nuvem aceita (revisão ${rb.rev}; este aparelho já tinha visto a ${rb.known})`);
+ });
 }
 async function rememberSeen(seenNow:Map<string,number>){
  if(!seenNow.size)return;
  await updateE2eeLocal(l=>{const seen={...(l.seen??{})};for(const [k,v] of seenNow)seen[k]=Math.max(seen[k]??0,v);return {...l,seen};});
 }
-export async function request(table:Table,query:string,method='GET',body?:unknown):Promise<Row[]>{
+export async function request(table:Table,query:string,method='GET',body?:unknown,acceptOlder?:AcceptOlder):Promise<Row[]>{
  const {data:{session}}=await supabase.auth.getSession();
  const owner=account().user_id;
  if(!session||session.user.id!==owner)throw Error('Entre novamente com internet para sincronizar. Os dados locais estão preservados.');
@@ -81,11 +127,19 @@ export async function request(table:Table,query:string,method='GET',body?:unknow
  const response=await fetch(`${source}/rest/v1/valorum_documents?${params}`,{method,headers:{apikey:apiKey,Authorization:`Bearer ${session.access_token}`,'Content-Type':'application/json',Prefer:'return=representation'},...(record?{body:JSON.stringify(record)}:{}),signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw Error(`Sincronização recusada (${response.status}). Dados locais preservados.`);
  const rows=await response.json();
- for(const r of rows as {payload:unknown;month_key:string;updated_at:string}[])result.push(await openPayload(owner,table,r,local,seenNow));
+ for(const r of rows as {payload:unknown;month_key:string;updated_at:string}[])result.push(await openPayload(owner,table,r,local,seenNow,acceptOlder));
  if(method!=='GET'||rows.length<500)break;offset+=500;
  }while(true);
  await rememberSeen(seenNow);
  return result;
+}
+// Update only the edited payload, preserving id, year and server metadata.
+function bodyFor(table:Table,row:Row){
+  const body: Record<string,unknown>={...row,updated_at:new Date().toISOString()};
+  if(table==='months'||table==='biz_months') body.data=row.data??{};
+  else if(table==='biz_kpis') body.kpis=row.kpis??{};
+  else for(const field of ['paid_self_first','lived_three_steps_below','reinvested_dividends']) body[field]=!!row[field];
+  return body;
 }
 export async function syncOne(sent: Entry) {
   const query=`month_key=eq.${encodeURIComponent(sent.row.month_key)}`;
@@ -96,11 +150,7 @@ export async function syncOne(sent: Entry) {
   if(!same(sent.table,sent.base,remote) || (!!sent.base!==!!remote)) {
     await change(sent.key,current=>current?{...current,conflict:remote}:undefined);return;
   }
-  // Update only the edited payload, preserving id, year and server metadata.
-  const body: Record<string,unknown>={...sent.row,updated_at:new Date().toISOString()};
-  if(sent.table==='months'||sent.table==='biz_months') body.data=sent.row.data??{};
-  else if(sent.table==='biz_kpis') body.kpis=sent.row.kpis??{};
-  else for(const field of ['paid_self_first','lived_three_steps_below','reinvested_dividends']) body[field]=!!sent.row[field];
+  const body=bodyFor(sent.table,sent.row);
   let saved: Row[];
   if(remote){
     if(!remote.updated_at) throw new Error('Registro sem versão de atualização; sincronização bloqueada para evitar sobrescrita.');

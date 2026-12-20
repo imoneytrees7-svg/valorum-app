@@ -17,8 +17,8 @@ Object.defineProperty(globalThis,'navigator',{value:{locks:{request:async(...arg
 const {unlock,dataKey,attachDataKey,e2eeLocal,updateE2eeLocal,legacyAllowed}=await import('../src/auth/vault');
 const flow=await import('../src/auth/keyringFlow');
 const {establishKeyring,repairKeyring,prepareKeyringForPasswordChange,changeAccountPassword,regenerateRecoveryCode,confirmRecoveryCode,restoreLocalKeyring,adoptServerKeyring,resolveKeyringAtLogin,KeyringConflict}=flow;
-const {request,syncOne,synchronize,isLegacyRow,reconcileMonthRevision,RevisionRollback}=await import('../src/offline/sync');
-const {edit,allEntries}=await import('../src/offline/store');
+const {request,syncOne,synchronize,isLegacyRow,keepDeviceMonth,acceptCloudMonth,RevisionRollback,RECONCILE_CONFIRM_ERROR,RECONCILE_CHANGED}=await import('../src/offline/sync');
+const {edit,allEntries,allHistory}=await import('../src/offline/store');
 const {supabase}=await import('../src/lib/supabaseClient');
 
 const USER='e2ee-user';
@@ -560,7 +560,7 @@ await test('[N2] restaurar a chave num aparelho que nunca sincronizou não reabr
  assert.equal(await openMigrationState(dataKey()!,USER,srv2.s.metadata.valorum_e2ee_state),true,'ainda há linha legada: janela aberta');
 });
 
-await test('[N3] mês apagado e recriado com rev 1: sincronização para com orientação ao suporte; reconciliar só esse mês destrava',async()=>{
+await test('[N3] mês apagado e recriado com rev 1: sincronização para e indica a reconciliação; aceitar só esse mês destrava',async()=>{
  await freshDevice();const srv=fakeServer();srv.install();
  await establishKeyring(srv.client,srv.listDocs,srv.user(),'senha-1');await confirmRecoveryCode();
  for(const renda of [1,2]){await edit('months',{month_key:'2026-08',data:{renda}});await edit('months',{month_key:'2026-09',data:{renda}});await synchronize();}
@@ -568,11 +568,12 @@ await test('[N3] mês apagado e recriado com rev 1: sincronização para com ori
  // Um admin apaga 2026-08 e outro aparelho (que nunca viu esse mês) o recria com rev 1, com a mesma chave da conta.
  srv.s.docs.set('months/2026-08',{payload:await sealedDoc(dataKey()!,'months','2026-08',{renda:9}),month_key:'2026-08',updated_at:'2026-12-01T00:00:00Z'});
  srv.s.writes.length=0;const before=JSON.stringify(await allEntries());
- await assert.rejects(synchronize(),(e:unknown)=>e instanceof RevisionRollback&&e.monthKey==='2026-08'&&e.rev===1&&e.known===2&&/contate o suporte/.test(e.message)&&/nada foi sobrescrito/.test(e.message));
+ let rb:any;
+ await assert.rejects(synchronize(),(e:unknown)=>{rb=e;return e instanceof RevisionRollback&&e.monthKey==='2026-08'&&e.rev===1&&e.known===2&&e.remoteUpdatedAt==='2026-12-01T00:00:00Z'&&/manter a versão deste aparelho/.test(e.message)&&/nada foi sobrescrito/.test(e.message);});
  assert.equal(srv.s.writes.length,0);assert.equal(JSON.stringify(await allEntries()),before);
- // Procedimento de reconciliação (suporte): esquece a revisão só desse mês, sem gravar na nuvem.
- await reconcileMonthRevision('months','2026-08');
- assert.equal(srv.s.writes.length,0);assert.equal((await e2eeLocal()).seen?.['months/2026-08'],undefined);assert.equal((await e2eeLocal()).seen?.['months/2026-09'],2);
+ // T-0018: a reconciliação passou a ser a tela do app; aceitar a nuvem não grava nada na nuvem e só mexe nesse mês.
+ await acceptCloudMonth(rb,'2026-08');
+ assert.equal(srv.s.writes.length,0);assert.equal((await e2eeLocal()).seen?.['months/2026-09'],2);
  await synchronize();
  assert.equal((await e2eeLocal()).seen?.['months/2026-08'],1,'volta a proteger a partir da versão recriada');
  assert.deepEqual((await allEntries()).find(e=>e.key==='months/2026-08')!.row.data,{renda:9});
@@ -626,6 +627,98 @@ await test('[M-A] "Tentar de novo" relê o usuário: a chave criada por outro ap
   await assert.rejects(gate.retryBlockedKeyStep({auth:{getUser:async()=>{throw TypeError('offline');}}},USER,step,()=>{}),(e:unknown)=>e instanceof Error&&e.message===gate.RETRY_USER_ERROR);
   await assert.rejects(gate.retryBlockedKeyStep({auth:{getUser:async()=>({data:{user:null},error:Error('sessão')})}},USER,step,()=>{}),(e:unknown)=>e instanceof Error&&e.message===gate.RETRY_USER_ERROR);
   assert.equal(called,0,'a etapa de chave não roda sem usuário conferido');}
+});
+
+/** Conta com 2026-08 em rev 2 (renda 2) neste aparelho; depois a nuvem devolve rev 1 (renda 9) com a chave da conta. */
+async function rollbackScenario(){
+ await freshDevice();const srv=fakeServer();srv.install();
+ await establishKeyring(srv.client,srv.listDocs,srv.user(),'senha-1');await confirmRecoveryCode();
+ for(const renda of [1,2]){await edit('months',{month_key:'2026-08',data:{renda}});await edit('months',{month_key:'2026-09',data:{renda}});await synchronize();}
+ srv.s.docs.set('months/2026-08',{payload:await sealedDoc(dataKey()!,'months','2026-08',{renda:9}),month_key:'2026-08',updated_at:'2026-12-01T00:00:00Z'});
+ srv.s.writes.length=0;
+ let rb:any;await assert.rejects(synchronize(),(e:unknown)=>{rb=e;return e instanceof RevisionRollback;});
+ assert.equal(rb.monthKey,'2026-08');assert.equal(rb.rev,1);assert.equal(rb.known,2);
+ return {srv,rb};
+}
+const snapshot=async()=>JSON.stringify({entries:await allEntries(),history:await allHistory(),seen:(await e2eeLocal()).seen});
+
+await test('[M-B] padrão "Manter a versão deste aparelho": regrava cifrado com rev = known+1 e nunca aceita o rollback',async()=>{
+ const {srv,rb}=await rollbackScenario();
+ const historyBefore=(await allHistory()).length;
+ await keepDeviceMonth(rb);
+ assert.equal(srv.s.writes.length,1);assert.equal(srv.s.writes[0].method,'PATCH');
+ assert.match(srv.s.writes[0].url,/updated_at=eq\.2026-12-01T00%3A00%3A00Z/,'guarda: troca só a linha que gerou o aviso');
+ const stored=srv.s.docs.get('months/2026-08')!;
+ assert.ok(isEncryptedDocument(stored.payload),'gravado cifrado');assert.ok(!JSON.stringify(stored.payload).includes('renda'));
+ const opened:any=await decryptDocument(dataKey()!,USER,'months','2026-08',stored.payload);
+ assert.equal(opened.rev,3,'rev = known + 1');assert.deepEqual(opened.row.data,{renda:2},'valor deste aparelho');
+ assert.equal((await e2eeLocal()).seen?.['months/2026-08'],3);
+ const entry=(await allEntries()).find(e=>e.key==='months/2026-08')!;
+ assert.deepEqual(entry.row.data,{renda:2});assert.equal(entry.dirty,false);
+ assert.equal((await allHistory()).length,historyBefore,'nada substituído neste aparelho');
+ await synchronize();assert.deepEqual((await allEntries()).find(e=>e.key==='months/2026-08')!.row.data,{renda:2});
+ // O rollback antigo continua recusado depois.
+ srv.s.docs.set('months/2026-08',{payload:await sealedDoc(dataKey()!,'months','2026-08',{renda:9}),month_key:'2026-08',updated_at:'2026-12-02T00:00:00Z'});
+ await assert.rejects(synchronize(),(e:unknown)=>e instanceof RevisionRollback&&e.known===3);
+});
+
+await test('[M-B] "Manter" não grava se a nuvem mudou depois do aviso',async()=>{
+ const {srv,rb}=await rollbackScenario();
+ const changed={payload:await sealedDoc(dataKey()!,'months','2026-08',{renda:7}),month_key:'2026-08',updated_at:'2026-12-05T00:00:00Z'};
+ srv.s.docs.set('months/2026-08',changed);
+ const before=await snapshot();
+ await assert.rejects(keepDeviceMonth(rb),(e:unknown)=>e instanceof Error&&e.message===RECONCILE_CHANGED);
+ assert.deepEqual(srv.s.docs.get('months/2026-08'),changed,'nuvem intacta');assert.equal(await snapshot(),before,'aparelho intacto');
+});
+
+await test('[M-B] "Aceitar a versão da nuvem": confirmação errada não muda nada',async()=>{
+ const {srv,rb}=await rollbackScenario();
+ const before=await snapshot();
+ for(const typed of ['','2026-8','2026-09','08/2026','2026-08x'])
+  await assert.rejects(acceptCloudMonth(rb,typed),(e:unknown)=>e instanceof Error&&e.message===RECONCILE_CONFIRM_ERROR);
+ assert.equal(srv.s.writes.length,0);assert.equal(await snapshot(),before);
+ await assert.rejects(synchronize(),(e:unknown)=>e instanceof RevisionRollback,'continua protegido');
+});
+
+await test('[M-B] "Aceitar a versão da nuvem" com o mês digitado: marca o conflito no histórico e troca o mês, sem gravar na nuvem',async()=>{
+ const {srv,rb}=await rollbackScenario();
+ await acceptCloudMonth(rb,' 2026-08 ');
+ assert.equal(srv.s.writes.length,0,'nada gravado na nuvem');
+ const entry=(await allEntries()).find(e=>e.key==='months/2026-08')!;
+ assert.deepEqual(entry.row.data,{renda:9});assert.equal(entry.dirty,false);
+ const mark=(await allHistory()).at(-1)!;
+ assert.equal(mark.key,'months/2026-08');assert.match(mark.reason,/Conflito de revisão: versão da nuvem aceita \(revisão 1; este aparelho já tinha visto a 2\)/);
+ assert.deepEqual(mark.row.data,{renda:2},'versão deste aparelho guardada no histórico');
+ assert.equal((await e2eeLocal()).seen?.['months/2026-08'],1);assert.equal((await e2eeLocal()).seen?.['months/2026-09'],2);
+ await synchronize();
+});
+
+await test('[M-B] "Aceitar" só aceita a versão exibida e só se ela abrir com a chave da conta',async()=>{
+ const {srv,rb}=await rollbackScenario();
+ // Versão trocada por uma cifrada com outra chave: recusada, nada muda.
+ srv.s.docs.set('months/2026-08',{payload:await sealedDoc(await generateDataKey(),'months','2026-08',{renda:666}),month_key:'2026-08',updated_at:'2026-12-01T00:00:00Z'});
+ const before=await snapshot();
+ await assert.rejects(acceptCloudMonth(rb,'2026-08'),/decifrar/);
+ assert.equal(await snapshot(),before);
+ // Envelope adulterado (ct trocado) também.
+ const good=await sealedDoc(dataKey()!,'months','2026-08',{renda:9});
+ srv.s.docs.set('months/2026-08',{payload:{...good,ct:flip(good.ct)},month_key:'2026-08',updated_at:'2026-12-01T00:00:00Z'});
+ await assert.rejects(acceptCloudMonth(rb,'2026-08'),/decifrar/);assert.equal(await snapshot(),before);
+ // A nuvem tem a revisão 1, mas a tela mostrou a 0: não é a versão confirmada pela pessoa, recusada.
+ srv.s.docs.set('months/2026-08',{payload:await sealedDoc(dataKey()!,'months','2026-08',{renda:5},1),month_key:'2026-08',updated_at:'2026-12-01T00:00:00Z'});
+ const other=new RevisionRollback('months','2026-08',0,2,'2026-12-01T00:00:00Z');
+ await assert.rejects(acceptCloudMonth(other,'2026-08'),(e:unknown)=>e instanceof Error&&e.message===RECONCILE_CHANGED);
+ assert.equal(await snapshot(),before);assert.equal(srv.s.writes.length,0);
+});
+
+await test('[M-B] tela de reconciliação mostra mês, as duas revisões e as datas; "Manter" é a opção principal',async()=>{
+ const {RevisionReconcilePrompt}:any=await import('../src/offline/RevisionReconcile');
+ const html=renderToStaticMarkup(createElement(RevisionReconcilePrompt,{rollback:{table:'months',monthKey:'2026-06',rev:1,known:4,remoteUpdatedAt:'2026-12-01T10:00:00Z'},localChangedAt:'2026-11-20T08:00:00Z',onKeep:async()=>{},onAccept:async()=>{}}));
+ assert.match(html,/2026-06/);assert.match(html,/Revisão na nuvem<\/dt><dd>1</);assert.match(html,/Revisão já vista neste aparelho<\/dt><dd>4</);
+ assert.ok(html.includes(new Date('2026-12-01T10:00:00Z').toLocaleString('pt-BR')));assert.ok(html.includes(new Date('2026-11-20T08:00:00Z').toLocaleString('pt-BR')));
+ assert.ok(html.indexOf('Manter a versão deste aparelho')<html.indexOf('Aceitar a versão da nuvem'),'manter vem primeiro');
+ assert.match(html,/digite o mês \(2026-06\)/);
+ assert.match(html,/<button type="button" class="offline-btn" disabled="">Aceitar a versão da nuvem<\/button>/,'aceitar começa desabilitado');
 });
 
 export type {Keyring};

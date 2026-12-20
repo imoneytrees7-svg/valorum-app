@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {account} from '../auth/vault';
 import { type Entry, type Table, type Row, allEntries, edit, initialize } from './store';
-import { synchronize } from './sync';
+import { synchronize, RevisionRollback, keepDeviceMonth, acceptCloudMonth } from './sync';
 export function useOffline() {
   const [entries,setEntries]=useState<Entry[]>([]);
   const [ready,setReady]=useState(false);
   const [error,setError]=useState('');
   const [syncing,setSyncing]=useState(false);
+  // T-0018: aviso de revisão menor vinda da nuvem; leva à tela de reconciliação (sem depender de console).
+  const [rollback,setRollback]=useState<RevisionRollback|null>(null);
   const [saving,setSaving]=useState(0);
   const [online,setOnline]=useState(navigator.onLine);
   const [auto,setAuto]=useState(()=>localStorage.getItem('valorum-auto-'+account().user_id)!=='false');
@@ -17,8 +19,8 @@ export function useOffline() {
   const sync=useCallback(async()=>{
     if(!navigator.onLine) return;
     setSyncing(true);
-    try {await synchronize();const at=new Date().toISOString();setLastSync(at);localStorage.setItem('valorum-last-'+account().user_id,at);setError('');}
-    catch(e){setError(e instanceof Error?e.message:'Falha na sincronização.');}
+    try {await synchronize();const at=new Date().toISOString();setLastSync(at);localStorage.setItem('valorum-last-'+account().user_id,at);setError('');setRollback(null);}
+    catch(e){setRollback(e instanceof RevisionRollback?e:null);setError(e instanceof Error?e.message:'Falha na sincronização.');}
     finally {await refresh();setSyncing(false);channel.current?.postMessage('refresh');}
   },[refresh]);
   useEffect(()=>{
@@ -47,6 +49,12 @@ export function useOffline() {
     finally{setSaving(n=>n-1);}
   },[refresh]);
   useEffect(()=>{const handler=(e:BeforeUnloadEvent)=>{if(saving){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler);},[saving]);
+  // Erros sobem para a tela de reconciliação, que os mostra; em caso de sucesso, sincroniza de novo.
+  const reconcile=useCallback(async(choice:'keep'|'cloud',typedMonth='')=>{
+    if(!rollback) return;
+    if(choice==='keep') await keepDeviceMonth(rollback); else await acceptCloudMonth(rollback,typedMonth);
+    setRollback(null);setError('');await refresh();channel.current?.postMessage('refresh');void sync();
+  },[rollback,refresh,sync]);
   const toggleAuto=(enabled:boolean)=>{localStorage.setItem('valorum-auto-'+account().user_id,String(enabled));setAuto(enabled);};
-  return {entries,ready,error,setError,syncing,saving,online,auto,toggleAuto,lastSync,refresh,sync,save};
+  return {entries,ready,error,setError,rollback,reconcile,syncing,saving,online,auto,toggleAuto,lastSync,refresh,sync,save};
 }
