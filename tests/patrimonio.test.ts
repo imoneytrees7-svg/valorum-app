@@ -177,7 +177,7 @@ test('validações de gravação e de backup: caixa, duplicados, movimentos, pro
 
 // B3: o cliente fala com um servidor HTTP falso local (127.0.0.1). Nem o Supabase nem a função real são chamados.
 import {createServer} from 'node:http';
-import {queryB3,canQueryB3,B3_TICKER,type B3Transport} from '../src/lib/b3';
+import {queryB3,canQueryB3,B3_TICKER,B3_TIMEOUT_MS,type B3Transport} from '../src/lib/b3';
 
 test('cliente B3: contrato da valorum-b3 contra servidor falso, validação da resposta e erros',async()=>{
  const seen:any[]=[];let reply:(body:any)=>[number,unknown]=(b)=>[200,{ticker:b.ticker,source:'B3',events:[],fetchedAt:'2027-09-10T12:00:00Z',latestDataCom:'2027-08-28'}];
@@ -206,4 +206,27 @@ test('cliente B3: contrato da valorum-b3 contra servidor falso, validação da r
  assert.equal(canQueryB3('TAEE11','stock'),true);assert.equal(canQueryB3('HGLG11','fii'),true);
  assert.equal(canQueryB3('TAEE11','fixed'),false);assert.equal(canQueryB3('ABC3','stock'),false);assert.equal(canQueryB3(undefined,'stock'),false);
  assert.ok(B3_TICKER.test('ISAE4'));assert.ok(!B3_TICKER.test('BTLG12'));
+});
+
+test('cliente B3 (T-0021): conexão pendurada é cancelada pelo prazo e vira "B3 indisponível no momento."; o cancelamento externo continua sendo AbortError',async()=>{
+ // Servidor falso que recebe a requisição e nunca responde.
+ const hanging=new Set<import('node:http').ServerResponse>();
+ const server=createServer((req,res)=>{hanging.add(res);req.resume();});
+ await new Promise<void>(r=>server.listen(0,'127.0.0.1',()=>r()));
+ const port=(server.address() as any).port;
+ const transport:B3Transport={endpoint:`http://127.0.0.1:${port}/functions/v1/valorum-b3`,apiKey:'chave-falsa',accessToken:async()=>'token-falso',timeoutMs:80};
+ try{
+  const started=Date.now();
+  await assert.rejects(queryB3('TAEE11','stock',transport),/^Error: B3 indisponível no momento\.$/);
+  assert.ok(Date.now()-started<5000,'cancelou pelo prazo, sem esperar a conexão');
+  // Cabeçalhos chegam, mas o corpo fica pendurado: o prazo também cobre a leitura da resposta.
+  const slowBody:B3Transport={...transport,fetch:(async(_u:any,init:any)=>new Response(new ReadableStream({start(c){init.signal.addEventListener('abort',()=>c.error(init.signal.reason));}}),{status:200})) as any};
+  await assert.rejects(queryB3('TAEE11','stock',slowBody),/B3 indisponível no momento\./);
+  // Desmontar o formulário (sinal externo) não é confundido com o prazo.
+  const outer=new AbortController();
+  const pending=queryB3('TAEE11','stock',{...transport,timeoutMs:10_000},outer.signal);
+  setTimeout(()=>outer.abort(),20);
+  await assert.rejects(pending,(e:any)=>e?.name==='AbortError');
+  assert.equal(B3_TIMEOUT_MS,10_000);
+ }finally{for(const r of hanging)r.destroy();server.close();}
 });

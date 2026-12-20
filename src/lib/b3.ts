@@ -30,27 +30,52 @@ export interface B3Transport {
   /** Token da sessão atual; null quando não há sessão (sem internet ou bloqueado). */
   accessToken: () => Promise<string | null>;
   fetch?: typeof fetch;
+  /** Prazo da consulta em ms (padrão B3_TIMEOUT_MS); os testes usam um prazo curto. */
+  timeoutMs?: number;
 }
+
+/** Prazo máximo de uma consulta (requisição e leitura da resposta). */
+export const B3_TIMEOUT_MS = 10_000;
 
 /** Só consulta tickers de ações/FIIs no formato da B3 (4 letras + 3, 4 ou 11). */
 export function canQueryB3(ticker: string | undefined, assetClass: string): ticker is string {
   return !!ticker && B3_TICKER.test(ticker) && (assetClass === "stock" || assetClass === "fii");
 }
 
-/** Faz uma consulta e valida a resposta (mensagens da produção). */
+/**
+ * Faz uma consulta e valida a resposta (mensagens da produção).
+ * T-0021: a consulta é cancelada depois de B3_TIMEOUT_MS (a produção não tinha prazo e a tela podia
+ * ficar em "Consultando…" sem fim); o prazo vale para a requisição e para a leitura do corpo.
+ * O cancelamento externo (desmontar o formulário) continua propagando o AbortError original.
+ */
 export async function queryB3(ticker: string, assetClass: "stock" | "fii", transport: B3Transport, signal?: AbortSignal): Promise<B3Response> {
   const token = await transport.accessToken();
   if (!token) throw Error("Entre com internet para consultar a B3.");
-  const response = await (transport.fetch ?? fetch)(transport.endpoint, {
-    method: "POST",
-    headers: { apikey: transport.apiKey, Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ ticker, assetClass }),
-    signal,
-  });
-  if (!response.ok) throw Error("B3 indisponível no momento.");
-  const body = (await response.json()) as Partial<B3Response>;
-  if (body.ticker !== ticker || body.source !== "B3" || !Array.isArray(body.events) || !body.fetchedAt) throw Error("Resposta B3 inválida.");
-  return body as B3Response;
+  // Combina o sinal externo com o prazo sem AbortSignal.any (ausente em WebViews Android antigas).
+  const controller = new AbortController();
+  let timedOut = false;
+  const onAbort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) onAbort();
+  else signal?.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, transport.timeoutMs ?? B3_TIMEOUT_MS);
+  try {
+    const response = await (transport.fetch ?? fetch)(transport.endpoint, {
+      method: "POST",
+      headers: { apikey: transport.apiKey, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ ticker, assetClass }),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw Error("B3 indisponível no momento.");
+    const body = (await response.json()) as Partial<B3Response>;
+    if (body.ticker !== ticker || body.source !== "B3" || !Array.isArray(body.events) || !body.fetchedAt) throw Error("Resposta B3 inválida.");
+    return body as B3Response;
+  } catch (e) {
+    if (timedOut) throw Error("B3 indisponível no momento.");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
+  }
 }
 
 /** Transporte padrão: função valorum-b3 do Supabase do app, com o token da sessão atual. */
