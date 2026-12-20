@@ -74,29 +74,32 @@ export default function MonthPieChart({ summary, monthLabel }: Props) {
       ) : (
         <div className="flex flex-col items-center gap-5">
           {total > base ? <p className="rounded-lg bg-rose-50 p-4 text-sm text-rose-800 max-w-xs">Despesas superam as entradas em <strong>{fmtBRL(total-base)}</strong>. As porcentagens ao lado excedem 100% da renda.</p> : <svg viewBox="0 0 200 200" className="w-52 h-52 shrink-0" role="img" aria-label="Distribuição da renda mensal">
+            {arcs.map((a, i) => (
+              <g key={i}>
+                {arcs.length === 1 ? <circle cx={100} cy={100} r={80} fill={a.color}/> : <path d={arcPath(a.start, a.end)} fill={a.color} stroke="white" strokeWidth={1.5} />}
+              </g>
+            ))}
+            <circle cx="100" cy="100" r="54" fill="white" />
+            {/* Rótulos no meio do anel (raio 67, entre o círculo central r=54 e a borda r=80) e desenhados
+                depois do círculo central, para não ficarem cobertos (achado M4 da T-0014). */}
             {arcs.map((a, i) => {
-              const mid = (a.start + a.end) / 2;
-              const ang = mid * 2 * Math.PI - Math.PI / 2;
-              const [lx, ly] = polar(100, 100, 55, ang);
+              if (a.pct < 6) return null;
+              const ang = ((a.start + a.end) / 2) * 2 * Math.PI - Math.PI / 2;
+              const [lx, ly] = polar(100, 100, 67, ang);
               return (
-                <g key={i}>
-                  {arcs.length === 1 ? <circle cx={100} cy={100} r={80} fill={a.color}/> : <path d={arcPath(a.start, a.end)} fill={a.color} stroke="white" strokeWidth={1.5} />}
-                  {a.pct >= 6 && (
-                    <text
-                      x={lx}
-                      y={ly}
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fill={a.color === PALETTE.fixos ? "#ffffff" : "#08172b"}
-                      style={{ fontSize: "11px", fontWeight: 700 }}
-                    >
-                      {a.pct.toFixed(1)}%
-                    </text>
-                  )}
-                </g>
+                <text
+                  key={i}
+                  x={lx}
+                  y={ly}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={a.color === PALETTE.fixos ? "#ffffff" : "#08172b"}
+                  style={{ fontSize: "11px", fontWeight: 700 }}
+                >
+                  {a.pct.toFixed(1)}%
+                </text>
               );
             })}
-            <circle cx="100" cy="100" r="54" fill="white" />
             <text x="100" y="94" textAnchor="middle" fontSize="10" fill="#5E6675">Renda do mês</text>
             <text x="100" y="113" textAnchor="middle" fontSize="13" fill="#0C1A2E">{fmtBRL(base)}</text>
           </svg>}

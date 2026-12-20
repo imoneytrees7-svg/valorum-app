@@ -123,4 +123,19 @@ test('gráfico de distribuição da renda e texto do checklist seguem a produç�
  assert.match(list,/Reinvesti todos os dividendos e juros que recebi\?/);assert.doesNotMatch(list,/Reeg/);
 });
 
+test('correções M4 e M6 da T-0014: rótulos do gráfico fora do círculo central; janela de senha com um só botão de fechar',async()=>{
+ const {default:MonthPieChart}=await import('../src/components/MonthPieChart');
+ const {default:PasswordPanel}=await import('../src/auth/PasswordPanel');
+ const {computeSummary}=await import('../src/lib/calc');
+ const data={...defaultDataForMonth('2027-09',true),entradas:[{id:'e',item:'S',previsto:0,real:1000}],saidasFixos:[{id:'f',item:'A',previsto:0,real:300}],saidasVariaveis:[{id:'v',item:'B',previsto:0,real:200}]};
+ const pie=renderToStaticMarkup(React.createElement(MonthPieChart,{summary:computeSummary(data),monthLabel:'Setembro de 2027'}));
+ const center=pie.indexOf('r="54"');const firstLabel=pie.search(/%<\/text>/);
+ assert.ok(center>0&&firstLabel>center,'rótulos depois do círculo central');
+ // Cada rótulo fica no raio 67 (entre 54 e 80): distância do centro (100,100).
+ const coords=[...pie.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="middle" dominant-baseline="central"/g)].map(m=>Math.hypot(Number(m[1])-100,Number(m[2])-100));
+ assert.ok(coords.length>=2);for(const r of coords)assert.ok(Math.abs(r-67)<0.01,'raio '+r);
+ const panel=renderToStaticMarkup(React.createElement(PasswordPanel,{onClose:()=>{}}));
+ assert.doesNotMatch(panel,/>Fechar</);assert.match(panel,/Salvar nova senha/);
+});
+
 test.after(async()=>{await act(async()=>root.unmount());});
