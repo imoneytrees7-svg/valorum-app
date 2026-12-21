@@ -225,6 +225,17 @@ test('cliente B3: contrato da valorum-b3 contra servidor falso, validação da r
  assert.ok(B3_TICKER.test('ISAE4'));assert.ok(!B3_TICKER.test('BTLG12'));
 });
 
+test('cliente B3 (T-0022): o prazo cobre a obtenção do token; o cancelamento externo durante o token é AbortError',async()=>{
+ let requests=0;
+ const stuck:B3Transport={endpoint:'http://127.0.0.1/',apiKey:'chave-falsa',accessToken:()=>new Promise<string|null>(()=>{}),fetch:(async()=>{requests++;return new Response('{}');}) as any,timeoutMs:80};
+ const guard=<T,>(p:Promise<T>)=>Promise.race([p,new Promise<never>((_,reject)=>setTimeout(()=>reject(Error('consulta ficou pendurada')),1500))]);
+ await assert.rejects(guard(queryB3('TAEE11','stock',stuck)),/^Error: B3 indisponível no momento\.$/);
+ const outer=new AbortController();const pending=queryB3('TAEE11','stock',{...stuck,timeoutMs:10_000},outer.signal);
+ setTimeout(()=>outer.abort(),20);
+ await assert.rejects(guard(pending),(e:any)=>e?.name==='AbortError');
+ assert.equal(requests,0,'sem token não chama o servidor');
+});
+
 test('cliente B3 (T-0021): conexão pendurada é cancelada pelo prazo e vira "B3 indisponível no momento."; o cancelamento externo continua sendo AbortError',async()=>{
  // Servidor falso que recebe a requisição e nunca responde.
  const hanging=new Set<import('node:http').ServerResponse>();

@@ -34,7 +34,7 @@ export interface B3Transport {
   timeoutMs?: number;
 }
 
-/** Prazo máximo de uma consulta (requisição e leitura da resposta). */
+/** Prazo máximo de uma consulta (token da sessão, requisição e leitura da resposta). */
 export const B3_TIMEOUT_MS = 10_000;
 
 /** Só consulta tickers de ações/FIIs no formato da B3 (4 letras + 3, 4 ou 11). */
@@ -45,20 +45,26 @@ export function canQueryB3(ticker: string | undefined, assetClass: string): tick
 /**
  * Faz uma consulta e valida a resposta (mensagens da produção).
  * T-0021: a consulta é cancelada depois de B3_TIMEOUT_MS (a produção não tinha prazo e a tela podia
- * ficar em "Consultando…" sem fim); o prazo vale para a requisição e para a leitura do corpo.
+ * ficar em "Consultando…" sem fim); o prazo vale para a requisição e para a leitura do corpo
+ * e, desde a T-0022, também para a obtenção do token (getSession pode ficar preso ao renovar a sessão).
  * O cancelamento externo (desmontar o formulário) continua propagando o AbortError original.
  */
 export async function queryB3(ticker: string, assetClass: "stock" | "fii", transport: B3Transport, signal?: AbortSignal): Promise<B3Response> {
-  const token = await transport.accessToken();
-  if (!token) throw Error("Entre com internet para consultar a B3.");
   // Combina o sinal externo com o prazo sem AbortSignal.any (ausente em WebViews Android antigas).
   const controller = new AbortController();
   let timedOut = false;
+  // accessToken não aceita sinal: a espera por ele termina junto com o cancelamento ou o prazo.
+  const cancelled = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(controller.signal.reason ?? new DOMException("Consulta cancelada.", "AbortError")), { once: true });
+  });
+  cancelled.catch(() => {});
   const onAbort = () => controller.abort(signal?.reason);
   if (signal?.aborted) onAbort();
   else signal?.addEventListener("abort", onAbort, { once: true });
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, transport.timeoutMs ?? B3_TIMEOUT_MS);
   try {
+    const token = await Promise.race([transport.accessToken(), cancelled]);
+    if (!token) throw Error("Entre com internet para consultar a B3.");
     const response = await (transport.fetch ?? fetch)(transport.endpoint, {
       method: "POST",
       headers: { apikey: transport.apiKey, Authorization: "Bearer " + token, "Content-Type": "application/json" },
