@@ -50,7 +50,8 @@ test('cartões vigentes: lista do mês ou a do mês anterior mais recente',()=>{
  assert.deepEqual(cardsForMonth(all,'2027-02'),[]);
  assert.deepEqual(cardsForMonth(all,'2027-03').map(c=>c.id),['c1']);
  assert.deepEqual(cardsForMonth(all,'2027-04').map(c=>c.id),['c1']);
- assert.deepEqual(cardsForMonth(all,'2027-05'),[]);
+ // T-0025: lista vazia conta como "sem lista" e não esconde o cartão do mês anterior.
+ assert.deepEqual(cardsForMonth(all,'2027-05').map(c=>c.id),['c1']);
  // T-0021 (T-0016 MENOR 3): valor que não é lista (vindo da sincronização ou da importação legada) vira [].
  const bad=month('2027-06');(bad.data as any).creditCards='x';
  assert.deepEqual(cardsForMonth([...all,bad],'2027-06'),[]);
@@ -128,11 +129,12 @@ test('uso do cartão, compras sem cartão e associação sem criar despesa',()=>
  assert.deepEqual([use.rows.map(r=>r.id),use.total,use.paid,use.usage],[['a','b'],320,200,0.32]);
  assert.equal(cardUsage(data,card({limit:0})).usage,null);
  assert.deepEqual(unassignedInstallments(data).map(r=>r.id),['c']);
- const linked=associateInstallment(data,[card()],'c','c1');
+ const linked=associateInstallment(data,'c','c1');
  assert.equal(linked.parcelamentos.find(r=>r.id==='c')!.cardId,'c1');
  assert.equal(linked.parcelamentos.length,data.parcelamentos.length);
  assert.equal(linked.parcelamentos.find(r=>r.id==='c')!.previsto,80);
- assert.deepEqual(linked.creditCards!.map(c=>c.id),['c1']);
+ // T-0025: associar não fixa no mês a lista herdada.
+ assert.equal('creditCards' in linked,'creditCards' in data);assert.deepEqual(linked.creditCards,data.creditCards);
 });
 
 test('edição de compra parcelada com seletor de cartão',()=>{

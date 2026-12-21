@@ -13,7 +13,7 @@ export type PlanInput = { goal: number; contribution: number; yieldPct: number; 
 export function planError(p: PlanInput): string {
   if (!Number.isFinite(p.goal) || p.goal <= 0) return "Informe uma meta de renda maior que zero.";
   if (!Number.isFinite(p.contribution) || p.contribution < 0) return "Informe um aporte mensal igual ou maior que zero.";
-  if (!Number.isFinite(p.yieldPct) || p.yieldPct <= 0 || p.yieldPct > 100) return "Informe um yield anual maior que 0% e de até 100%.";
+  if (!Number.isFinite(p.yieldPct) || p.yieldPct < 0.01 || p.yieldPct > 100) return "Informe um yield anual entre 0,01% e 100%.";
   if (!Number.isInteger(p.months) || p.months < 1 || p.months > MAX_MONTHS) return "Período inválido.";
   return "";
 }
@@ -63,7 +63,9 @@ export function analyzeHistory(months: PortfolioMonth[], referenceKey: string) {
   const reference = monthIndex(referenceKey);
   const window = months.filter((m) => { const d = reference - monthIndex(m.month_key); return d >= 1 && d <= HISTORY_MONTHS; }).sort((a, b) => monthIndex(a.month_key) - monthIndex(b.month_key));
   const rows = window.map((month) => ({ month, summary: computeSummary(month.data) }));
-  const used = rows.filter((r) => r.summary.rendaBruta > 0 && r.summary.totalSaidas > 0);
+  // Cópia automática de parcela ainda não paga não conta como gasto registrado: sozinha, faria um mês incompleto parecer completo.
+  const hasExpense = (r: (typeof rows)[number]) => r.summary.totalFixos + r.summary.totalVariaveis > 0 || r.month.data.parcelamentos.some((p) => p.real > 0 && (!p.installmentGenerated || p.pago));
+  const used = rows.filter((r) => r.summary.rendaBruta > 0 && hasExpense(r));
   const skipped = rows.filter((r) => !used.includes(r)).map((r) => r.month);
   if (!used.length) return { used: [], skipped, average: null };
   const mean = (pick: (s: ReturnType<typeof computeSummary>) => number) => used.reduce((t, r) => t + pick(r.summary), 0) / used.length;

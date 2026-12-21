@@ -13,6 +13,8 @@ function withDrafts(stored:Entry[],drafts:Record<string,Draft>):Entry[]{
 }
 export function useOffline() {
   const [stored,setStored]=useState<Entry[]>([]);
+  // Registros que a tela está mostrando: é deles que parte cada edição (ver edit() em store.ts).
+  const shown=useRef(stored);shown.current=stored;
   const [drafts,setDrafts]=useState<Record<string,Draft>>({});
   const entries=useMemo(()=>withDrafts(stored,drafts),[stored,drafts]);
   const draftSeq=useRef(0);
@@ -62,9 +64,9 @@ export function useOffline() {
   // draft=false (formulários com botão de salvar): a tela só mostra o valor depois de gravado, salvo se já houver rascunho do mês.
   // Retorna true quando gravou (a produção usa o retorno para avisar falhas no lançamento rápido).
   const save=useCallback(async(table:Table,row:Row,draft=true):Promise<boolean>=>{
-    const key=entryKey(table,row.month_key),seq=++draftSeq.current;
+    const key=entryKey(table,row.month_key),seq=++draftSeq.current,seen=shown.current.find(e=>e.key===key)?.received??0;
     setSaving(n=>n+1);setDrafts(d=>draft||d[key]?{...d,[key]:{seq,table,row}}:d);
-    try{await edit(table,row);await refresh();setError('');channel.current?.postMessage('refresh');return true;}
+    try{await edit(table,row,seen);await refresh();setError('');channel.current?.postMessage('refresh');return true;}
     catch{setError('Falha ao salvar neste dispositivo. A última alteração não foi gravada. Exporte um backup e verifique o espaço disponível.');return false;}
     finally{setDrafts(d=>{if(d[key]?.seq!==seq)return d;const rest={...d};delete rest[key];return rest;});setSaving(n=>n-1);}
   },[refresh]);

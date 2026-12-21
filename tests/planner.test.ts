@@ -2,6 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultDataForMonth} from '../src/lib/types';
+import {projectInstallments} from '../src/lib/installments';
 import type {PortfolioData,PortfolioMonth} from '../src/lib/portfolio';
 import {adjustment,analyzeHistory,formatMonths,planError,projectPlan,startingWealth,type PlanInput} from '../src/lib/planner';
 
@@ -57,3 +58,12 @@ test('ponto de partida: último saldo registrado até a referência, só ações
  assert.equal(startingWealth(all,'2027-12').value,8000);assert.deepEqual(startingWealth(all,'2027-09'),{value:0,month:null});
 });
 test('prazo por extenso',()=>{assert.deepEqual([103,12,1,24,13,0].map(formatMonths),['8 anos e 7 meses','1 ano','1 mês','2 anos','1 ano e 1 mês','0 meses']);});
+test('mês só com renda e parcela projetada não entra na média (passa por projectInstallments)',()=>{
+ const buy={id:'g',item:'Geladeira',previsto:100,real:100,parcelasRestantes:3,parcelaAtual:1,totalParcelas:3,cardId:'c1',cardPurchase:true};
+ const all=projectInstallments([month('2027-09',5000,4000,0,{parcelamentos:[buy]}),month('2027-10',5000),month('2027-11',5000,4000)]);
+ const oct=all.find(m=>m.month_key==='2027-10')!;assert.equal(oct.data.parcelamentos[0].real,100);
+ const h=analyzeHistory(all,'2027-12');
+ assert.deepEqual(h.used.map(m=>m.month_key),['2027-09','2027-11']);assert.deepEqual(h.skipped.map(m=>m.month_key),['2027-10']);near(h.average!.expenses,4100);
+ oct.data.parcelamentos[0].pago=true;assert.equal(analyzeHistory(all,'2027-12').used.length,3,'parcela paga conta como gasto registrado');
+});
+test('yield quase zero é recusado',()=>{assert.match(planError(input({yieldPct:1e-13})),/0,01%/);assert.equal(planError(input({yieldPct:0.01})),'');});

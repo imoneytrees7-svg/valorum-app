@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptRemote, allEntries, edit, allHistory, importBackup, validateBackup, validateImport, resolveConflict, type Backup, type Row } from '../src/offline/store';
+import { acceptRemote, allEntries, edit, allHistory, importBackup, validateBackup, validateImport, resolveConflict, markSynced, type Backup, type Row } from '../src/offline/store';
 import { syncOne } from '../src/offline/sync';
 import { computeSummary } from '../src/lib/calc';
 import seed from './fixture';
@@ -68,4 +68,31 @@ await test('importBackup valida cartões e investimentos do backup em qualquer c
 await test('restauração de backup mantém cópia anterior e fila pendente',async()=>{
  const backup={...fixture,tables:{...fixture.tables,months:[{month_key:'teste',data:{}}]}};const count=(await allHistory()).length;
  await importBackup(backup);assert.equal((await current()).dirty,true);assert.deepEqual((await current()).row.data,{});assert.equal((await allHistory()).length,count+1);
+});
+
+// T-0025: a tela ainda mostra a versão antiga quando a sincronização já guardou a de outro aparelho.
+const at=async(month:string)=>(await allEntries()).find(e=>e.key==='months/'+month)!;
+const cloud=(month:string,value:number):Row=>({...row(value),month_key:month});
+await test('edição feita sobre versão antiga vira conflito, com as duas versões guardadas',async()=>{
+ await acceptRemote('months',cloud('sinc',1));const seen=(await at('sinc')).received??0;
+ await acceptRemote('months',cloud('sinc',2));
+ await edit('months',cloud('sinc',9),seen);
+ assert.deepEqual([(await at('sinc')).row.data,(await at('sinc')).conflict?.data],[{value:9},{value:2}]);
+ // A tecla seguinte mantém o conflito, e nada é enviado enquanto ele existir.
+ await edit('months',cloud('sinc',99),seen);assert.deepEqual((await at('sinc')).conflict?.data,{value:2});
+ await resolveConflict('months/sinc','remote');assert.deepEqual((await at('sinc')).row.data,{value:2});
+ await edit('months',cloud('sinc',5),seen);assert.deepEqual((await at('sinc')).conflict?.data,{value:2},'tela ainda antiga depois de resolver');
+});
+await test('aparelho novo: mês que chega durante a digitação não é sobrescrito',async()=>{
+ await acceptRemote('months',cloud('novo',7));
+ await edit('months',cloud('novo',1),0);
+ assert.deepEqual((await at('novo')).conflict?.data,{value:7});
+});
+await test('sem falso conflito: tela em dia, nuvem repetida, conteúdo igual ou edição própria em envio',async()=>{
+ await acceptRemote('months',cloud('ok',1));const seen=(await at('ok')).received;
+ await acceptRemote('months',cloud('ok',1));assert.equal((await at('ok')).received,seen,'mesmo conteúdo não conta');
+ await edit('months',cloud('ok',2),seen);assert.equal((await at('ok')).conflict,undefined);
+ await markSynced(await at('ok'),cloud('ok',2));await edit('months',cloud('ok',3),seen);assert.equal((await at('ok')).conflict,undefined);
+ await markSynced(await at('ok'),cloud('ok',3));await acceptRemote('months',cloud('ok',4));
+ await edit('months',cloud('ok',4),seen);assert.equal((await at('ok')).conflict,undefined,'edição igual à nuvem');
 });

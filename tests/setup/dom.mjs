@@ -8,5 +8,7 @@ g.window=dom.window;g.document=dom.window.document;g.IS_REACT_ACT_ENVIRONMENT=tr
 for(const k of ['HTMLElement','HTMLInputElement','HTMLSelectElement','Element','Node','Event','KeyboardEvent','MouseEvent','HashChangeEvent','localStorage','sessionStorage','getComputedStyle'])g[k]=dom.window[k];
 dom.window.Element.prototype.scrollIntoView=function(){};
 g.__clipboard={text:''};
-Object.defineProperty(g,'navigator',{value:{userAgent:'jsdom',onLine:false,locks:{request:async(...a)=>a.at(-1)()},clipboard:{writeText:async t=>{g.__clipboard.text=t;}}},configurable:true});
+// Trava com fila, como a do navegador: sem ela, duas gravações do cofre se atropelam.
+const lockQueue=new Map();const queuedLock=(name,...a)=>{const run=(lockQueue.get(name)??Promise.resolve()).catch(()=>{}).then(()=>a.at(-1)());lockQueue.set(name,run);return run;};
+Object.defineProperty(g,'navigator',{value:{userAgent:'jsdom',onLine:false,locks:{request:queuedLock},clipboard:{writeText:async t=>{g.__clipboard.text=t;}}},configurable:true});
 g.__dom=dom;

@@ -69,7 +69,8 @@ const ordinal = (key: string) => {
 
 /**
  * Cartões vigentes num mês: a lista gravada no próprio mês ou, se não houver, a do mês anterior
- * mais recente que tenha lista. Assim um cartão cadastrado em março continua valendo nos meses seguintes.
+ * mais recente que tenha lista. T-0025: lista vazia conta como "sem lista" (o app não exclui cartões; o [] vinha de
+ * edições antigas em Compras parceladas e escondia os cartões dali em diante). Assim um cartão cadastrado em março continua valendo nos meses seguintes.
  */
 export function cardsForMonth(months: Pick<MonthRecord, "month_key" | "data">[], monthKey: string): CreditCard[] {
   // T-0021 (T-0016 MENOR 3): a leitura não é validada (sincronização, importação legada); um valor que não é
@@ -77,7 +78,7 @@ export function cardsForMonth(months: Pick<MonthRecord, "month_key" | "data">[],
   if (!Array.isArray(months)) return [];
   const target = ordinal(monthKey);
   const withCards = months
-    .filter((m) => ordinal(m.month_key) <= target && m?.data?.creditCards !== undefined)
+    .filter((m) => ordinal(m.month_key) <= target && m?.data?.creditCards !== undefined && !(Array.isArray(m.data.creditCards) && !m.data.creditCards.length))
     .sort((a, b) => ordinal(a.month_key) - ordinal(b.month_key));
   const list: unknown = withCards[withCards.length - 1]?.data.creditCards;
   return Array.isArray(list) ? (list as CreditCard[]) : [];
@@ -106,8 +107,8 @@ export function unassignedInstallments(data: Pick<MonthData, "parcelamentos">): 
 }
 
 /** Associa uma compra parcelada a um cartão sem alterar valores nem criar outra despesa. */
-export function associateInstallment(data: MonthData, cards: CreditCard[], rowId: string, cardId: string): MonthData {
-  return { ...data, creditCards: cards, parcelamentos: data.parcelamentos.map((r) => (r.id === rowId ? { ...r, cardId } : r)) };
+export function associateInstallment(data: MonthData, rowId: string, cardId: string): MonthData {
+  return { ...data, parcelamentos: data.parcelamentos.map((r) => (r.id === rowId ? { ...r, cardId } : r)) };
 }
 
 /**

@@ -10,7 +10,9 @@ Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configu
 let online=false;
 Object.defineProperty(dom.window.navigator,'onLine',{get:()=>online,configurable:true});
 Object.defineProperty(dom.window.HTMLElement.prototype,'scrollIntoView',{value:()=>{}});
-Object.defineProperty(dom.window.navigator,'locks',{value:{request:async(...args:any[])=>args.at(-1)()}});
+// Trava com fila, como a do navegador: sem ela, duas gravações do cofre se atropelam.
+const lockQueue=new Map<string,Promise<unknown>>();
+Object.defineProperty(dom.window.navigator,'locks',{value:{request:(name:string,...args:any[])=>{const run=(lockQueue.get(name)??Promise.resolve()).catch(()=>{}).then(()=>args.at(-1)());lockQueue.set(name,run);return run;}}});
 const {act}=await import('react');
 const {createRoot}=await import('react-dom/client');
 const {supabase}=await import('../src/lib/supabaseClient');

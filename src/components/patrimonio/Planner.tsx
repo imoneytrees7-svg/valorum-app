@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { fmtBRL } from "../../lib/calc";
-import { adjustment, analyzeHistory, formatMonths, planError, projectPlan, startingWealth, type PlanInput } from "../../lib/planner";
+import { HISTORY_MONTHS, adjustment, analyzeHistory, formatMonths, planError, projectPlan, startingWealth, type PlanInput } from "../../lib/planner";
 import type { PortfolioMonth } from "../../lib/portfolio";
 import { Metric, NumberField } from "./fields";
 
@@ -48,7 +48,9 @@ export default function Planner({ months, reference }: { months: PortfolioMonth[
         {error && <p role="alert">{error}</p>}
         <div className="investment-actions"><button type="submit" className="planner-submit">Simular</button></div>
       </form>
-      {submitted && <PlanResult input={submitted} months={months} reference={reference} />}
+      <div aria-live="polite">
+        {submitted && <PlanResult input={submitted} months={months} reference={reference} />}
+      </div>
     </section>
   );
 }
@@ -61,11 +63,17 @@ function PlanResult({ input, months, reference }: { input: PlanInput; months: Po
   const adjust = average && adjustment(average, plan.requiredContribution);
   const reachedInTime = plan.monthsToGoal !== null && plan.monthsToGoal <= input.months;
   return (
-    <div className="planner-result" aria-live="polite">
+    <div className="planner-result">
       <div className="planner-answer">
         <h3>Quanto ajustar nas suas contas</h3>
         {!average || !adjust ? (
           <p>Não dá para calcular o ajuste: os 3 meses anteriores a {reference.label}/{reference.year} não têm receitas e gastos com valor real preenchido. Preencha ao menos um deles e simule de novo.</p>
+        ) : plan.requiredContribution < 0.005 ? (
+          <>
+            <strong>Nenhum aporte necessário</strong>
+            <p>{plan.monthsToGoal === 0 ? "O patrimônio atual já alcança a meta com esse yield." : `O patrimônio atual, com os dividendos reinvestidos, alcança a meta em até ${input.months} meses sem novos aportes.`}</p>
+            {average.surplus < 0 && <p>Atenção: os seus gastos passam da renda em {fmtBRL(-average.surplus)} por mês. Para equilibrar as contas, reduza os gastos em {pct(-average.surplus / average.expenses)}.</p>}
+          </>
         ) : adjust.gap === 0 ? (
           <>
             <strong>Nenhum ajuste necessário</strong>
@@ -89,7 +97,9 @@ function PlanResult({ input, months, reference }: { input: PlanInput; months: Po
         {plan.monthsToGoal === 0 ? "O patrimônio atual já alcança a meta com esse yield."
           : plan.monthsToGoal === null ? "Com esse aporte, a meta não é alcançada nem em 100 anos."
           : `Você chega à meta em ${formatMonths(plan.monthsToGoal)}${reachedInTime ? ", dentro do período escolhido" : `, ou seja, ${formatMonths(plan.monthsToGoal - input.months)} depois do período escolhido`}.`}
-        {average && input.contribution > average.surplus + 0.005 ? ` Atenção: esse aporte é maior que a sua sobra média de ${fmtBRL(average.surplus)}.` : ""}
+        {average && input.contribution > 0 && input.contribution > average.surplus + 0.005
+          ? average.surplus <= 0 ? " Atenção: hoje não há sobra média para fazer esse aporte." : ` Atenção: esse aporte é maior que a sua sobra média de ${fmtBRL(average.surplus)}.`
+          : ""}
       </p>
       <div className="investment-metrics">
         <Metric label="Patrimônio necessário para a meta" value={fmtBRL(plan.wealthNeeded)} />
@@ -107,7 +117,7 @@ function PlanResult({ input, months, reference }: { input: PlanInput; months: Po
             <Metric label="Compras parceladas" value={fmtBRL(average.installments)} />
             <Metric label="Sobra" value={fmtBRL(average.surplus)} />
           </div>
-          <p>Meses analisados: {names(used)}.{skipped.length > 0 && ` Fora da média, por falta de receita ou gasto registrado: ${names(skipped)}.`}</p>
+          <p>Meses analisados ({used.length} de {HISTORY_MONTHS}): {names(used)}.{skipped.length > 0 && ` Fora da média, por falta de receita ou gasto registrado: ${names(skipped)}.`}</p>
         </>
       )}
       <p>

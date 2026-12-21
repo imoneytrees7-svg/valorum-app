@@ -124,7 +124,7 @@ export default function CardsView({ data, cards, monthLabel, onSave, onRegister 
           <p className="v-subtle">A associação mantém os valores e não cria outra despesa.</p>
           <div className="v-associate-list">
             {unassigned.map((r) => (
-              <button key={r.id} onClick={() => void guard(async () => { await onSave(associateInstallment(data, cards, r.id, card.id)); setAssociating(false); })}>
+              <button key={r.id} onClick={() => void guard(async () => { await onSave(associateInstallment(data, r.id, card.id)); setAssociating(false); })}>
                 <span>{r.item}<small>{fmtBRL(installmentValue(r))}</small></span>
                 <Check size={18} />
               </button>

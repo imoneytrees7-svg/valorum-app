@@ -3,7 +3,7 @@ import type { LineItem, MonthData, MonthRecord } from "./types";
 
 // Módulo Patrimônio (produção web 25/10), reconstruído a partir do bundle de referência:
 // carteira por classe, caixa de investimentos, movimentações (aporte, retirada, compra, venda,
-// provento), correção de saldo, saldo transportado, rendimento apurado, planejador, proventos
+// provento), correção de saldo, saldo transportado, rendimento apurado, proventos
 // com exportação .ics e validações. Lógica pura, sem React, para ser testada diretamente.
 // Os campos novos ficam no mesmo documento do mês (`months/<mês>`), com os nomes da produção,
 // então um mês gravado aqui é lido pela produção e vice-versa.
