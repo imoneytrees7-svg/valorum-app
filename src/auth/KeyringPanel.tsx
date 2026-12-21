@@ -15,7 +15,7 @@ export function RecoveryCodeNotice({code,onDone}:{code:string;onDone:()=>void}){
  return <section aria-labelledby="recovery-code-title"><h2 id="recovery-code-title">Guarde seu código de recuperação</h2>
  <p>Seus dados agora são criptografados neste aparelho antes de irem para a nuvem. Este código é a única forma de recuperar esses dados se você esquecer a senha. Ele aparece só desta vez.</p>
  <p>{KEY_PASSWORD_NOTE}</p>
- <p className="recovery-code" aria-label={'Código de recuperação: '+code.split('').join(' ')} style={{fontFamily:'monospace',fontSize:'1.15rem',letterSpacing:'0.08em',wordBreak:'break-all',userSelect:'all'}}>{code}</p>
+ <p className="recovery-code" aria-label={'Código de recuperação: '+code.split('').join(' ')} style={{fontFamily:'monospace',fontSize:'1.15rem',letterSpacing:'0.08em',userSelect:'all'}}>{code}</p>
  <button type="button" onClick={()=>void copy()}>Copiar código</button>
  {copied&&<p role="status">{copied}</p>}
  <p role="note"><strong>Atenção:</strong> {warning}</p>

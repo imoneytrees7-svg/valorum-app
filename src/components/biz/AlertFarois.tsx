@@ -31,7 +31,7 @@ function Farol({
         <p className="text-[11px] font-semibold text-slate-800">{label}</p>
         <p className="text-[9px] text-slate-500 truncate">{detail}</p>
       </div>
-      <span className={`ml-auto text-[9px] font-bold uppercase ${c.color}`}>{c.label}</span>
+      <span className={`ml-auto shrink-0 whitespace-nowrap text-[9px] font-bold uppercase ${c.color}`}>{c.label}</span>
     </div>
   );
 }

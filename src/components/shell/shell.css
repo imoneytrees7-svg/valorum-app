@@ -30,7 +30,7 @@
 .v-context-env button{padding:4px 12px;border-radius:20px;min-height:44px;font-size:.8125rem}
 .v-context-env button[aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #0c1a2e0a}
 .v-warning{display:flex;align-items:center;justify-content:space-between;gap:15px;background:#fbf7ec;border:1px solid #E3CF9F;padding:14px 18px;border-radius:16px;font-size:13px;margin-bottom:20px}
-.v-warning button{font-weight:600;text-decoration:underline;min-height:44px}
+.v-warning button{white-space:nowrap;flex-shrink:0;font-weight:600;text-decoration:underline;min-height:44px}
 .v-content{min-width:0;animation:v-view-in .35s var(--v-ease)}
 .v-month-rail{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 24px;background:#fff;padding:7px;border-radius:20px}
 .v-month-rail button{border-radius:14px;padding:0 12px;color:var(--v-muted);font-size:.8125rem;min-height:44px}
@@ -163,6 +163,8 @@
 .v-alert-dot{width:7px;height:7px;flex:none;background:var(--v-gold);border-radius:50%}
 .v-alert-list .read .v-alert-dot{background:var(--v-line)}
 .v-toast{position:fixed;bottom:max(24px,env(safe-area-inset-bottom,0px));left:50%;transform:translate(-50%);display:flex;align-items:center;gap:12px;background:var(--v-navy);color:var(--v-champagne);border:1px solid #c9a35a55;border-radius:16px;padding:12px 18px;box-shadow:0 16px 50px #060d1933;z-index:150;max-width:calc(100vw - 32px);font-size:.8125rem}
+/* Fica atrás da janela aberta: não cobre o botão de salvar do próximo lançamento. */
+.v-toast.v-toast-undo{z-index:90}
 .v-toast>span{min-width:0}
 .v-toast button{font-weight:600;min-height:44px;font-size:.8125rem}
 .v-toast>svg{color:var(--v-gold)}

@@ -224,7 +224,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   };
   const copySummary = () => {
     const done = () => { setToast("Resumo copiado."); setUndo(null); setModal(null); };
-    const fail = () => setToast("Não foi possível copiar. Verifique a permissão do navegador.");
+    const fail = () => { setToast("Não foi possível copiar. Verifique a permissão do navegador."); setUndo(null); };
     if (!navigator.clipboard) return fail();
     navigator.clipboard.writeText(monthSummaryText(reference)).then(done, fail);
   };
@@ -399,7 +399,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
       )}
       {register && <QuickEntryDialog kind={register} defaultDate={defaultEntryDate(reference.month_key, now)} cards={cards} initialCardId={registerCard} cardPurchase={!!registerCard} onClose={closeRegister} onSubmit={submitQuick} />}
       {toast && (
-        <div className="v-toast" role="status">
+        <div className={`v-toast${undo ? " v-toast-undo" : ""}`} role="status">
           <Check size={18} />
           <span>{toast}</span>
           {undo && <button onClick={() => void undoQuick()}>Desfazer</button>}

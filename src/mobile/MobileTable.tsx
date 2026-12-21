@@ -11,7 +11,7 @@ export default function MobileTable({children,...props}:TableHTMLAttributes<HTML
    if(!isValidElement<{children:ReactNode}>(row))return row;
    return cloneElement(row,{},Children.toArray(row.props.children).map((cell,i)=>{
     if(!isValidElement<{children:ReactNode;colSpan?:number;'data-label'?:string}>(cell))return cell;
-    return cloneElement(cell,{'data-label':cell.props.colSpan?'':headings[i]||'Valor'});
+    return cloneElement(cell,{'data-label':cell.props.colSpan?'':head?headings[i]||'Valor':undefined});
    }));
   }));
  });

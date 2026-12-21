@@ -1,7 +1,7 @@
 /* Ajustes para toque e para o aplicativo nativo. O visual vem de styles/, shell, patrimonio, cards e acesso (T-0024). */
 html,body,#root{min-width:0;width:100%;margin:0}
 *{box-sizing:border-box}
-body{overflow-wrap:anywhere}
+body{overflow-wrap:break-word}
 .accounts-panel form input{min-width:0}
 .mobile-connectivity{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:#fff0cc;color:#694d00;font-size:13px}
 /* Alvos de 44 px só em telas de toque ou estreitas: no computador valem os tamanhos do site no ar. */
@@ -17,5 +17,5 @@ body{overflow-wrap:anywhere}
  .flex>*:not(button){min-width:0}
  label.flex>b{flex-shrink:0;white-space:nowrap}
  #advisor-chat{height:min(600px,75dvh)}
- svg{max-width:100%}p,span,h1,h2,h3{overflow-wrap:anywhere}
+ svg{max-width:100%}p,span,h1,h2,h3{overflow-wrap:break-word}
 }

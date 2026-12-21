@@ -120,7 +120,7 @@ export default function AdvisorChat({ currentBudget, onOpenForecast }: AdvisorCh
         <button
           onClick={clearChat}
           title="Limpar historico"
-          className="p-1 text-slate-400 hover:text-white hover:bg-slate-700 rounded transition-all"
+          className="flex shrink-0 items-center justify-center p-1 text-slate-400 hover:text-white hover:bg-slate-700 rounded transition-all"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -186,12 +186,12 @@ export default function AdvisorChat({ currentBudget, onOpenForecast }: AdvisorCh
             onChange={(e) => setInputValue(e.target.value)}
             placeholder="Pergunte ao planejador..."
             disabled={loading}
-            className="flex-1 bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded px-3 py-1.5 focus:outline-none focus:border-blue-500 focus:bg-white transition-all placeholder-slate-400"
+            className="min-w-0 flex-1 bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded px-3 py-1.5 focus:outline-none focus:border-blue-500 focus:bg-white transition-all placeholder-slate-400"
           />
           <button
             type="submit"
             disabled={loading || !inputValue.trim()}
-            className="p-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-100 text-white disabled:text-slate-400 border border-blue-700 rounded transition-all"
+            className="flex shrink-0 items-center justify-center p-2 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-100 text-white disabled:text-slate-400 border border-blue-700 rounded transition-all"
           >
             <Send className="h-3.5 w-3.5" />
           </button>
