@@ -49,7 +49,7 @@
 @media (max-width:650px){
  .v-app main td{padding:7px}
  .v-budget-block table,.v-budget-block tbody{display:block;min-width:0}
- .v-budget-block thead{display:none}
+ .v-budget-block thead{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .v-budget-block tr{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:12px 4px;border-bottom:1px solid var(--v-line)}
  .v-budget-block td{display:block;width:auto!important;padding:0!important;text-align:left}
  .v-budget-block td:first-child{grid-column:1/-1}
@@ -57,7 +57,7 @@
  .v-budget-block td:last-child{justify-self:end;align-self:end}
  .v-app div:has(>table){overflow-x:visible}
  .v-app main table,.v-app main tbody,.v-app main tfoot{display:block;width:100%;min-width:0!important}
- .v-app main thead{display:none}
+ .v-app main thead{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .v-app main tbody>tr,.v-app main tfoot>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 10px;border-bottom:1px solid var(--v-line)}
  .v-app main tbody>tr>td,.v-app main tfoot>tr>td{display:block;padding:0!important;min-width:0;overflow-wrap:anywhere;text-align:left;font-size:12px}
  .v-app main tbody>tr>td:first-child,.v-app main tfoot>tr>td:first-child{grid-column:1/-1;font-weight:600}

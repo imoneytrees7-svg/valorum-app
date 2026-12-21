@@ -245,7 +245,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
             <button className="v-icon" aria-label="Buscar na Valorum" title="Buscar (Ctrl+K)" onClick={() => { setModal("search"); setQuery(""); }}><Search size={20} /></button>
             <button className="v-bell" aria-label={`Notificações: ${unread} não lidas`} onClick={() => setModal("notifications")}><Bell size={19} />{unread > 0 && <b>{unread}</b>}</button>
             <button className="v-icon" aria-label={masked ? "Mostrar valores" : "Ocultar valores"} onClick={toggleMask}>{masked ? <EyeOff size={19} /> : <Eye size={19} />}</button>
-            <button className="v-lock" onClick={onLock ?? (() => location.reload())}><LockKeyhole size={16} /><span>Sair e bloquear</span></button>
+            <button className="v-lock" aria-label="Sair e bloquear" onClick={onLock ?? (() => location.reload())}><LockKeyhole size={16} /><span>Sair e bloquear</span></button>
           </div>
         </header>
         <div className="v-context-bar">

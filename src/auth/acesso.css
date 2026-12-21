@@ -73,7 +73,7 @@
  .v-admin .accounts-panel table{min-width:0!important}
  .v-admin .accounts-panel th,.v-admin .accounts-panel td{font-size:.75rem;padding:7px 4px}
  .v-admin table,.v-admin tbody{display:block;width:100%}
- .v-admin thead{display:none}
+ .v-admin thead{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .v-admin tbody>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 0;border-bottom:1px solid var(--v-line)}
  .v-admin td{padding:0!important;overflow-wrap:anywhere}
  .v-admin td:first-child{grid-column:1/-1}
