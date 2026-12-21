@@ -14,8 +14,8 @@ body{overflow-wrap:anywhere}
 }
 @media (max-width:767px){
  .accounts-panel form input{width:100%}
- .flex.items-center.justify-between,.flex.items-start.justify-between{flex-wrap:wrap}
  .flex>*:not(button){min-width:0}
+ label.flex>b{flex-shrink:0;white-space:nowrap}
  #advisor-chat{height:min(600px,75dvh)}
  svg{max-width:100%}p,span,h1,h2,h3{overflow-wrap:anywhere}
 }

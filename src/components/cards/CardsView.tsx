@@ -64,7 +64,7 @@ export default function CardsView({ data, cards, monthLabel, onSave, onRegister 
               <div className="v-credit-front" aria-hidden={flipped}>
                 <span>VALORUM <CardIcon size={22} /></span>
                 <strong>{card.name}</strong>
-                <small>••••   ••••   ••••   {card.last4 || "••••"}</small>
+                <small>•••• &nbsp; •••• &nbsp; •••• &nbsp; {card.last4 || "••••"}</small>
                 <span><b>CONTROLE PESSOAL</b><b>{card.paused ? "PAUSADO" : "ATIVO"}</b></span>
               </div>
               <div className="v-credit-back" aria-hidden={!flipped}>
