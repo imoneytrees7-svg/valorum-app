@@ -44,3 +44,10 @@
 .investment-evolution-row i{display:block;height:12px;border-radius:6px;background:#aa8c55}
 .investment-evolution-row span:last-child{text-align:right}
 @media(min-width:768px){.investment-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.planner-form,.planner-result{display:grid;gap:14px;min-width:0}
+.planner-result h3{font-size:14px;font-weight:600;color:#0C1A2E}
+.planner-result>p{font-size:13px;color:#5E6675}
+.investments button.planner-submit,.investments button.planner-submit:hover:not(:disabled){background:#0C1A2E;color:#fff;border-color:#0C1A2E;padding-inline:28px}
+.planner-answer{display:grid;gap:8px;padding:18px;border-radius:12px;background:#0C1A2E;color:#e6ebf2;font-size:14px}
+.planner-result .planner-answer h3{color:#C9A35A;font-size:13px}
+.planner-answer strong{font-size:22px;line-height:1.25;color:#fff}

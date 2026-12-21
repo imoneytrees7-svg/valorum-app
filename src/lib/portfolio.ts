@@ -287,45 +287,6 @@ export function canCarryOver(data: PortfolioData): boolean {
   return !data.investmentBalanceRecorded && portfolio(data).invested === 0;
 }
 
-export type PlanPoint = { month: number; position: number; cash: number; total: number; income: number };
-/**
- * Planejador: simula a carteira variável com preços e proventos constantes. Rendimento mensal =
- * proventos anuais ÷ posição ÷ 12; com reinvestimento o provento volta para a posição, sem ele
- * fica em caixa. O aporte entra no fim de cada mês. null quando não há posição.
- */
-export function simulatePlan(position: number, annualIncome: number, monthlyContribution: number, months: number, reinvest: boolean): PlanPoint[] | null {
-  if ([position, annualIncome, monthlyContribution].some((v) => !Number.isFinite(v) || v < 0) || !Number.isInteger(months) || months < 1 || months > 1200) throw Error("Parâmetros de simulação inválidos.");
-  if (position <= 0) return null;
-  const rate = annualIncome / position / 12;
-  let invested = position, cash = 0;
-  const points: PlanPoint[] = [];
-  for (let month = 1; month <= months; month++) {
-    const income = invested * rate;
-    if (reinvest) invested += income;
-    else cash += income;
-    invested += monthlyContribution;
-    points.push({ month, position: invested, cash, total: invested + cash, income });
-  }
-  return points;
-}
-
-/** Patrimônio necessário para a meta de renda mensal com o DY informado (null sem DY). */
-export function requiredWealth(monthlyGoal: number, dy: number | null): number | null {
-  return dy && dy > 0 ? (monthlyGoal * 12) / dy : null;
-}
-
-/** Linha da tabela de alocação simulada (o caixa é dividido igualmente entre as posições de renda variável — ações e FIIs —, como na produção; ver Planner.tsx). */
-export function allocationRow(investment: Investment | undefined, share: number, minDyPct: number) {
-  const price = investment?.price;
-  const quantity = price ? Math.floor(share / price) : null;
-  return {
-    quantity,
-    cost: quantity !== null && price ? quantity * price : null,
-    leftover: quantity !== null && price ? share - quantity * price : null,
-    referencePrice: investment?.dividend12m !== undefined && minDyPct > 0 ? investment.dividend12m / (minDyPct / 100) : null,
-  };
-}
-
 /** Situação do provento em relação a hoje (textos da produção). */
 export function eventStatus(event: InvestmentEvent, today: string): string {
   if (event.received) return "Recebimento confirmado";

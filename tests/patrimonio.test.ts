@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {defaultDataForMonth} from '../src/lib/types';
 import {
  portfolio,portfolioSummary,upsertPosition,applyMovement,monthlyReturn,correctPosition,carryOverBalance,canCarryOver,
- simulatePlan,requiredWealth,allocationRow,eventStatus,eventIcs,validatePortfolioData,validateBackupInvestments,validateInvestment,
+ eventStatus,eventIcs,validatePortfolioData,validateBackupInvestments,validateInvestment,
  isoDate,monthPrefix,newPosition,type PortfolioData,type PortfolioMonth,type InvestmentLine,type InvestmentEvent,
 } from '../src/lib/portfolio';
 
@@ -155,20 +155,6 @@ test('correção de saldo: zerar mantém a linha, excluir retira; reabre a confi
  assert.equal(correctPosition(data,'c','remove').investRF.length,0);
  assert.throws(()=>correctPosition(data,'zz','zero'),/Esta posição não está mais no mês selecionado\. Atualize a tela\./);
  assert.throws(()=>correctPosition(data,'a','sell' as never),/Correção inválida\./);
-});
-
-test('planejador: simulação com e sem reinvestimento, patrimônio necessário e alocação',()=>{
- // 10.000 com R$ 1.200/ano de proventos = 1% ao mês; aporte de 100 no fim do mês.
- const withR=simulatePlan(10000,1200,100,2,true)!;
- assert.ok(Math.abs(withR[0].position-10200)<1e-9);assert.ok(Math.abs(withR[1].income-102)<1e-9);assert.ok(Math.abs(withR[1].position-10402)<1e-9);assert.equal(withR[1].cash,0);
- const without=simulatePlan(10000,1200,100,2,false)!;
- assert.ok(Math.abs(without[1].cash-201)<1e-9);assert.ok(Math.abs(without[1].position-10200)<1e-9);assert.ok(Math.abs(without[1].total-10401)<1e-9);
- assert.equal(simulatePlan(0,0,100,12,true),null);
- assert.throws(()=>simulatePlan(1,1,-1,12,true),/Parâmetros de simulação inválidos\./);
- assert.throws(()=>simulatePlan(1,1,1,0,true),/Parâmetros de simulação inválidos\./);
- assert.equal(requiredWealth(2000,0.08),300000);assert.equal(requiredWealth(2000,null),null);assert.equal(requiredWealth(2000,0),null);
- assert.deepEqual(allocationRow({assetClass:'stock',price:30,dividend12m:2.4},1000,8),{quantity:33,cost:990,leftover:10,referencePrice:30});
- assert.deepEqual(allocationRow({assetClass:'stock'},1000,8),{quantity:null,cost:null,leftover:null,referencePrice:null});
 });
 
 test('validações de gravação e de backup: caixa, duplicados, movimentos, proventos e valores iniciais',()=>{

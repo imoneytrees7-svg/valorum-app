@@ -333,7 +333,7 @@ export default function Patrimonio({ months: records, initialMonth, onSave, busy
             <p>Sem essa confirmação, o rendimento permanece “Não apurável”. Ajustes manuais de posição devem ser reconciliados antes de confirmar.</p>
           </section>
         )}
-        {section === "Planejador" && <Planner data={data} />}
+        {section === "Planejador" && <Planner key={month.month_key} months={months} reference={month} />}
         {section === "Proventos e alertas" && <EventsPanel key={"events-" + month.month_key} data={data} monthKey={prefix} commit={save} attempt={attempt} newId={newId} />}
       </fieldset>
     </div>
