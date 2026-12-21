@@ -12,13 +12,13 @@ export default function OfflinePanel({state}:{state:State}){
   const [open,setOpen]=useState(false);const [history,setHistory]=useState<History[]>([]);const [imported,setImported]=useState<Backup|null>(null);const [notice,setNotice]=useState('');const [install,setInstall]=useState<InstallEvent|null>(null);
   const conflicts=state.entries.filter(e=>e.conflict!==undefined);const pending=state.entries.filter(e=>e.dirty).length;
   useEffect(()=>{const listener=(e:Event)=>{e.preventDefault();setInstall(e as InstallEvent);};window.addEventListener('beforeinstallprompt',listener);return()=>window.removeEventListener('beforeinstallprompt',listener);},[]);
-  const protect=async(action:()=>Promise<void>)=>{try{await action();await state.refresh();}catch(e){state.setError(e instanceof Error?e.message:'Operação não concluída.');}};
+  const protect=async(action:()=>Promise<void>)=>{try{await action();await state.refresh();state.announce();}catch(e){state.setError(e instanceof Error?e.message:'Operação não concluída.');}};
   const getBackup=async()=>{
     const entries=await allEntries();const tables=Object.fromEntries(TABLES.map(t=>[t,entries.filter(e=>e.table===t).map(e=>e.row)]));
     return {schemaVersion:1,source,ownerId:account().user_id,exportedAt:new Date().toISOString(),tables,entries,history:await allHistory()};
   };
   const showHistory=async()=>{setHistory((await allHistory()).reverse());setOpen(v=>!v);};
-  const restore=async(h:History)=>{const item=state.entries.find(e=>e.key===h.key);if(item){state.toggleAuto(false);await edit(item.table,h.row);setNotice('Versão restaurada localmente. Confira os valores e reative a sincronização quando desejar.');}};
+  const restore=async(h:History)=>{const item=state.entries.find(e=>e.key===h.key);if(item){state.toggleAuto(false);await edit(item.table,h.row,item.received??0);setNotice('Versão restaurada localmente. Confira os valores e reative a sincronização quando desejar.');}};
   const resolve=async(e:Entry,choice:'local'|'remote')=>{await resolveConflict(e.key,choice);setNotice(choice==='local'?'Versão local escolhida. Clique em Sincronizar para enviar.':'Versão da nuvem carregada; a anterior permanece no histórico.');};
   return <section className="mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Salvamento e sincronização">
     <div className="flex flex-wrap items-center justify-between gap-3">

@@ -68,3 +68,6 @@ header>.investment-subtle{font-size:.875rem;line-height:1.45;margin-top:8px}
 @media (max-width:480px){
  .investment-form-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Celular: um valor por linha no resultado do planejador, para não partir valores de milhão. */
+@media(max-width:480px){.planner-result .investment-metrics{grid-template-columns:minmax(0,1fr);gap:.75rem}}

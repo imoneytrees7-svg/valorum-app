@@ -96,3 +96,8 @@ await test('sem falso conflito: tela em dia, nuvem repetida, conteúdo igual ou 
  await markSynced(await at('ok'),cloud('ok',3));await acceptRemote('months',cloud('ok',4));
  await edit('months',cloud('ok',4),seen);assert.equal((await at('ok')).conflict,undefined,'edição igual à nuvem');
 });
+await test('importar conta como troca; mês vazio na nuvem não gera conflito',async()=>{
+ await acceptRemote('months',cloud('imp',1));const seen=(await at('imp')).received!;
+ await importBackup({...fixture,tables:{...fixture.tables,months:[{...cloud('imp',2),data:{}}]}} as Backup);assert.equal((await at('imp')).received,seen+1);
+ await acceptRemote('months',{...cloud('vazio',0),data:{}});await edit('months',cloud('vazio',3),0);assert.equal((await at('vazio')).conflict,undefined);
+});

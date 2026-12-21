@@ -77,6 +77,8 @@ export function useOffline() {
     if(choice==='keep') await keepDeviceMonth(rollback); else await acceptCloudMonth(rollback,typedMonth);
     setRollback(null);setError('');await refresh();channel.current?.postMessage('refresh');void sync();
   },[rollback,refresh,sync]);
+  // Avisa as outras abas de uma mudança feita fora de save() (importar, restaurar, escolher versão).
+  const announce=useCallback(()=>channel.current?.postMessage('refresh'),[]);
   const toggleAuto=(enabled:boolean)=>{localStorage.setItem('valorum-auto-'+account().user_id,String(enabled));setAuto(enabled);};
-  return {entries,ready,error,setError,rollback,reconcile,syncing,saving,online,auto,toggleAuto,lastSync,refresh,sync,save};
+  return {entries,ready,error,setError,rollback,reconcile,syncing,saving,online,auto,toggleAuto,lastSync,refresh,announce,sync,save};
 }
