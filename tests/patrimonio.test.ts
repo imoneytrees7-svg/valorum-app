@@ -241,6 +241,6 @@ test('cliente B3 (T-0021): conexão pendurada é cancelada pelo prazo e vira "B3
   const pending=queryB3('TAEE11','stock',{...transport,timeoutMs:10_000},outer.signal);
   setTimeout(()=>outer.abort(),20);
   await assert.rejects(pending,(e:any)=>e?.name==='AbortError');
-  assert.equal(B3_TIMEOUT_MS,10_000);
+  assert.equal(B3_TIMEOUT_MS,30_000);
  }finally{for(const r of hanging)r.destroy();server.close();}
 });

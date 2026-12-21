@@ -35,7 +35,8 @@ export interface B3Transport {
 }
 
 /** Prazo máximo de uma consulta (token da sessão, requisição e leitura da resposta). */
-export const B3_TIMEOUT_MS = 10_000;
+// 30 s: no teste com o servidor real (21/12/2026) a função passou de 10 s, e o site no ar espera sem limite.
+export const B3_TIMEOUT_MS = 30_000;
 
 /** Só consulta tickers de ações/FIIs no formato da B3 (4 letras + 3, 4 ou 11). */
 export function canQueryB3(ticker: string | undefined, assetClass: string): ticker is string {
