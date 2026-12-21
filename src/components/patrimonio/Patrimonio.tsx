@@ -11,7 +11,6 @@ import EventsPanel from "./EventsPanel";
 import { Metric, NumberField } from "./fields";
 import Planner from "./Planner";
 import PositionForm, { type EditablePosition } from "./PositionForm";
-import "./patrimonio.css";
 
 type Save = (data: PortfolioData) => Promise<void>;
 type Attempt = (action: () => Promise<void>) => Promise<void>;
@@ -32,7 +31,7 @@ export function InvestmentSummary({ data, onOpen }: { data: MonthData; onOpen?: 
           <div key={cls}><span>{INVESTMENT_CLASS_LABELS[cls]}</span><b>{fmtBRL(value)}</b></div>
         ))}
       </div>
-      {onOpen && <button onClick={onOpen}>Gerenciar investimentos</button>}
+      {onOpen && <button className="min-h-11 rounded-lg border px-3 text-sm font-semibold justify-self-start" onClick={onOpen}>Gerenciar investimentos</button>}
     </section>
   );
 }

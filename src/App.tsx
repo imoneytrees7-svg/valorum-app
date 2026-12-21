@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check, ChevronRight, Copy, Database, Eye, EyeOff, Lock, Plus, RefreshCw, Search, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Bell, Check, Copy, Eye, EyeOff, LockKeyhole, Plus, RefreshCw, Search, Settings2, ShieldCheck, X } from "lucide-react";
 import { projectInstallments } from "./lib/installments";
 import { calendarSlots } from "./lib/calendar";
 import { setMaskedValues } from "./lib/calc";
@@ -28,7 +28,6 @@ import AppLoader from "./components/shell/AppLoader";
 import { useOffline } from "./offline/useOffline";
 import OfflinePanel from "./offline/OfflinePanel";
 import { account } from "./auth/vault";
-import "./components/shell/shell.css";
 
 type Env = "pessoal" | "empresarial";
 type Modal = null | "actions" | "data" | "search" | "notifications";
@@ -245,8 +244,8 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
           <div className="v-header-tools">
             <button className="v-icon" aria-label="Buscar na Valorum" title="Buscar (Ctrl+K)" onClick={() => { setModal("search"); setQuery(""); }}><Search size={20} /></button>
             <button className="v-bell" aria-label={`Notificações: ${unread} não lidas`} onClick={() => setModal("notifications")}><Bell size={19} />{unread > 0 && <b>{unread}</b>}</button>
-            <button className="v-icon" aria-label={masked ? "Mostrar valores" : "Ocultar valores"} onClick={toggleMask}>{masked ? <Eye size={19} /> : <EyeOff size={19} />}</button>
-            <button className="v-lock" onClick={onLock ?? (() => location.reload())}><Lock size={16} /><span>Sair e bloquear</span></button>
+            <button className="v-icon" aria-label={masked ? "Mostrar valores" : "Ocultar valores"} onClick={toggleMask}>{masked ? <EyeOff size={19} /> : <Eye size={19} />}</button>
+            <button className="v-lock" onClick={onLock ?? (() => location.reload())}><LockKeyhole size={16} /><span>Sair e bloquear</span></button>
           </div>
         </header>
         <div className="v-context-bar">
@@ -260,7 +259,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
           </div>
           <div className="v-context-actions">
             <button disabled={creating} onClick={() => void addYear()}><Plus size={15} />{creating ? "Criando…" : `Criar calendário de ${nextYear}`}</button>
-            <button onClick={() => setModal("data")}><Database size={15} />Dados e sincronização</button>
+            <button onClick={() => setModal("data")}><Settings2 size={15} />Dados e sincronização</button>
             {onSecurity && <button onClick={onSecurity}><ShieldCheck size={15} />Segurança</button>}
             {onAdmin && <button onClick={onAdmin}>Convites e cadastros</button>}
           </div>
@@ -325,7 +324,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
                   <h1>Clareza para o seu negócio</h1>
                   <p>Contas, fluxo de caixa e indicadores em uma visão integrada.</p>
                 </div>
-                <button className="v-pill" onClick={() => open("months")}>Abrir mês <ChevronRight size={16} /></button>
+                <button className="v-pill" onClick={() => open("months")}>Abrir mês <ArrowRight size={16} /></button>
               </div>
               <BizDashboardAnual months={bizMonths} />
             </div>
@@ -343,7 +342,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
         <Dialog title="Mais ações" onClose={() => setModal(null)}>
           <div className="v-command-results">
             <button disabled={!state.online || state.syncing} onClick={() => { void state.sync(); setModal(null); }}>Sincronizar agora <RefreshCw size={17} /></button>
-            <button onClick={() => setModal("data")}>Backup e histórico <Database size={17} /></button>
+            <button onClick={() => setModal("data")}>Backup e histórico <Settings2 size={17} /></button>
             <button onClick={copySummary}>Copiar resumo do mês <Copy size={17} /></button>
             <button onClick={() => { setQuery(""); setModal("search"); }}>Buscar na Valorum <Search size={17} /></button>
           </div>
@@ -375,7 +374,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
               buttons[(index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length]?.focus();
             }}
           >
-            {results.map((r, i) => <button key={r.view + i} onClick={() => open(r.view)}>{r.label}<ChevronRight size={16} /></button>)}
+            {results.map((r, i) => <button key={r.view + i} onClick={() => open(r.view)}>{r.label}<ArrowRight size={16} /></button>)}
             {!results.length && <p className="v-empty">Nenhum resultado encontrado.</p>}
           </div>
         </Dialog>
@@ -391,7 +390,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
               <button key={n.id} className={read.includes(n.id) ? "read" : ""} onClick={() => { setRead((r) => [...r, n.id]); if (n.view === "data") setModal("data"); else open(n.view); }}>
                 <span className="v-alert-dot" />
                 <span><strong>{n.title}</strong><small>{n.detail}</small></span>
-                <ChevronRight size={16} />
+                <ArrowRight size={16} />
               </button>
             ))}
             {!notices.length && <p className="v-empty">Nenhum aviso para revisar neste mês.</p>}

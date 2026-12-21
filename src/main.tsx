@@ -1,8 +1,7 @@
+import './styles';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import AccessGate from './auth/AccessGate';
-import './index.css';
-import './mobile/mobile.css';
 import NativeStatus from './mobile/NativeStatus';
 import {Capacitor} from '@capacitor/core';
 import {registerServiceWorker} from './pwa/registerServiceWorker';

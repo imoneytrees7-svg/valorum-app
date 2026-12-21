@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowDownRight, ArrowLeftRight, ArrowUpRight, ChevronRight, Eye, EyeOff, MoreHorizontal, PieChart, Plus, RefreshCw, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDown, ArrowDownLeft, ArrowRight, ArrowUpRight, CreditCard, Eye, EyeOff, MoreHorizontal, Plus, RefreshCw, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import { computeSummary, fmtBRL, fmtPct } from "../lib/calc";
 import { calendarMonth } from "../lib/calendar";
 import { hasInvestmentSnapshot } from "../lib/health";
@@ -112,17 +112,17 @@ export default function Overview({ month, months, username, state, masked, onMas
             <p className="v-label">Sobra de {monthName}</p>
             <div className="v-balance-amount">
               <strong>{fmtBRL(summary.saldoLivre)}</strong>
-              <button className="v-icon" onClick={onMask} aria-label={masked ? "Mostrar valores" : "Ocultar valores"}>{masked ? <Eye size={21} /> : <EyeOff size={21} />}</button>
+              <button className="v-icon" onClick={onMask} aria-label={masked ? "Mostrar valores" : "Ocultar valores"}>{masked ? <EyeOff size={21} /> : <Eye size={21} />}</button>
             </div>
             <span className="v-subtle">Receitas menos despesas registradas no mês</span>
           </div>
           <div className="v-balance-actions">
             <div>
-              <button className="v-pill v-primary" onClick={() => onRegister("income")}><ArrowUpRight size={17} />Registrar receita</button>
-              <button className="v-pill" onClick={() => onRegister("expense")}><ArrowDownRight size={17} />Registrar despesa</button>
+              <button className="v-pill v-primary" onClick={() => onRegister("income")}><ArrowDownLeft size={17} />Registrar receita</button>
+              <button className="v-pill" onClick={() => onRegister("expense")}><ArrowUpRight size={17} />Registrar despesa</button>
               <button className="v-icon" aria-label="Mais ações do mês" onClick={onMore}><MoreHorizontal size={20} /></button>
             </div>
-            <button className="v-orb" aria-label="Abrir auditoria e projeções" onClick={() => onOpen("audit")}><ArrowDownRight size={34} /></button>
+            <button className="v-orb" aria-label="Abrir auditoria e projeções" onClick={() => onOpen("audit")}><ArrowUpRight size={34} /></button>
           </div>
         </section>
         <section className="v-card v-wealth">
@@ -143,7 +143,7 @@ export default function Overview({ month, months, username, state, masked, onMas
             <div><span>Sobra do mês</span><strong>{fmtBRL(summary.saldoLivre)}</strong></div>
             <div><span>Poupança potencial</span><strong>{summary.rendaBruta ? fmtPct(summary.taxaPoupanca) : "—"}</strong></div>
           </div>
-          <button className="v-link-light" onClick={() => onOpen("investments")}>Gerenciar investimentos <ChevronRight size={16} /></button>
+          <button className="v-link-light" onClick={() => onOpen("investments")}>Gerenciar investimentos <ArrowRight size={16} /></button>
         </section>
       </div>
       <div className="v-overview-second">
@@ -163,7 +163,7 @@ export default function Overview({ month, months, username, state, masked, onMas
                 <><b>{summary.totalSaidas ? "Tudo marcado como pago" : "Seu mês começa aqui"}</b><small>{summary.totalSaidas ? "Acompanhe os próximos compromissos" : "Adicione suas receitas e despesas"}</small></>
               )}
             </span>
-            <ChevronRight size={17} />
+            <ArrowRight size={17} />
           </button>
         </section>
         <section className="v-card">
@@ -186,19 +186,19 @@ export default function Overview({ month, months, username, state, masked, onMas
           </div>
         </section>
         <section className="v-card v-movements">
-          <CardHeading title="Movimentações" icon={<ArrowLeftRight size={20} />} accessory={<button className="v-icon" aria-label="Abrir lançamentos do mês" onClick={() => onOpen(month.month_key)}><ArrowDownRight size={18} /></button>} />
+          <CardHeading title="Movimentações" icon={<ArrowDown size={20} />} accessory={<button className="v-icon" aria-label="Abrir lançamentos do mês" onClick={() => onOpen(month.month_key)}><ArrowUpRight size={18} /></button>} />
           <p className="v-subtle">Lançamentos de {monthName}</p>
           <div className="v-movement-list">
             {movements.map((m) => (
               <div key={m.kind + m.id}>
-                <span className={`v-movement-icon ${m.kind === "income" ? "positive" : ""}`}>{m.kind === "income" ? <ArrowUpRight size={18} /> : <ArrowDownRight size={18} />}</span>
+                <span className={`v-movement-icon ${m.kind === "income" ? "positive" : ""}`}>{m.kind === "income" ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}</span>
                 <span><b>{m.item}</b><small>{m.kind === "income" ? "Entrada" : "Despesa"}{m.pago ? " · Pago" : ""}</small></span>
                 <strong className={m.kind === "income" ? "v-positive" : ""}>{m.kind === "income" ? "+" : "−"}{fmtBRL(m.real)}</strong>
               </div>
             ))}
             {!movements.length && <p className="v-empty">Seus lançamentos aparecem aqui.</p>}
           </div>
-          <button className="v-text-button" onClick={() => onOpen(month.month_key)}>Ver todos os lançamentos <ChevronRight size={16} /></button>
+          <button className="v-text-button" onClick={() => onOpen(month.month_key)}>Ver todos os lançamentos <ArrowRight size={16} /></button>
         </section>
       </div>
       <div className="v-overview-third">
@@ -207,7 +207,7 @@ export default function Overview({ month, months, username, state, masked, onMas
           <WealthChart label="Saldos de investimentos registrados" points={recorded.slice(-8).map((m) => ({ label: m.label.slice(0, 3), value: portfolioSummary(m.data).invested }))} />
         </section>
         <section className="v-card">
-          <CardHeading title="Sua carteira" icon={<PieChart size={20} />} />
+          <CardHeading title="Sua carteira" icon={<CreditCard size={20} />} />
           {(Object.entries(wallet.totals) as [AssetClass, number][]).map(([cls, value]) => (
             <div key={cls} className="v-composition-row">
               <span>{ASSET_CLASS_LABELS[cls]}</span>
@@ -215,7 +215,7 @@ export default function Overview({ month, months, username, state, masked, onMas
               <div className="v-bar"><i style={{ width: `${wallet.invested ? (value / wallet.invested) * 100 : 0}%` }} /></div>
             </div>
           ))}
-          <button className="v-text-button" onClick={() => onOpen("investments")}>Explorar patrimônio <ChevronRight size={16} /></button>
+          <button className="v-text-button" onClick={() => onOpen("investments")}>Explorar patrimônio <ArrowRight size={16} /></button>
         </section>
       </div>
       <span className="v-sr-only">Conta de {username}</span>

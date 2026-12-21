@@ -1,0 +1,22 @@
+/* Tokens e regras gerais do site no ar (T-0024). Vem depois de index.css e antes dos componentes. */
+:root{--v-navy:#0C1A2E;--v-navy-2:#16294A;--v-gold:#C9A35A;--v-gold-light:#D6B470;--v-champagne:#E8D8B2;--v-paper:#F6F4EF;--v-sand:#EDEAE3;--v-cream:#F1EEE6;--v-line:#E6E2D8;--v-ink:#0C1A2E;--v-muted:#5E6675;--v-positive:#1E7A55;--v-negative:#B23B2A;--v-ease:cubic-bezier(.2,.8,.2,1);--valorum-navy:#0C1A2E;--valorum-paper:#F6F4EF;--valorum-gold:#C9A35A;--valorum-ink:#0C1A2E}
+html{color-scheme:light}
+body{background:var(--v-paper);font-family:Manrope,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--v-ink);font-size:1rem;line-height:1.5;font-optical-sizing:auto}
+button{font-family:inherit;touch-action:manipulation}
+input,select,textarea{font-family:inherit}
+button:disabled{cursor:not-allowed;opacity:.5}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--v-gold);outline-offset:4px}
+button:active:not(:disabled){transform:scale(.98)}
+[hidden]{display:none!important}
+.v-positive{color:var(--v-positive)}
+.v-error{color:#9f3023!important;background:#fff0eb;padding:12px;border-radius:12px;font-size:13px}
+.v-subtle{color:var(--v-muted);font-size:.875rem;line-height:1.6}
+.v-empty{color:var(--v-muted);padding:24px 0;font-size:.875rem;line-height:1.6}
+.v-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.v-app :is(strong,input[type=number],.tabular-nums){font-variant-numeric:tabular-nums lining-nums}
+@media (prefers-reduced-motion:reduce){
+ *,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
+@media (prefers-contrast:more){
+ .v-subtle{color:#374151}
+}
