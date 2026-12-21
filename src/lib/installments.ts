@@ -21,8 +21,8 @@ export function moveCardInstallments(input:MonthRecord[]):MonthRecord[]{
  * Projeção das parcelas a partir das âncoras gravadas (regras da produção, jw).
  * - Parcela sem cartão: as cópias saem com Real 0 (só o que já foi gravado na cópia é mantido).
  * - Parcela com cartão (cardId): o valor da âncora vai para Previsto (fatura).
- * - Compra no cartão (cardPurchase, marcada quando o Real é positivo com o seletor de cartão visível,
- *   inclusive sem cartões cadastrados): as cópias repetem o Real da âncora, salvo se a cópia já foi
+ * - Compra no cartão (cardPurchase, marcada quando a linha tem cartão e Real positivo; linhas gravadas antes da
+ *   T-0022 podem ter a marca sem cartão): as cópias repetem o Real da âncora, salvo se a cópia já foi
  *   marcada como paga com outro valor, que é preservado.
  */
 export function projectInstallments(records:MonthRecord[]):MonthRecord[]{

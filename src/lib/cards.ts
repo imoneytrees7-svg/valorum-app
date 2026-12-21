@@ -112,17 +112,22 @@ export function associateInstallment(data: MonthData, cards: CreditCard[], rowId
 
 /**
  * Edição de uma linha de "Compras parceladas" com o seletor de cartão visível (regras da produção):
- * Real positivo marca a compra como cartão (cardPurchase); mudar as parcelas restantes recalcula o total;
+ * Real positivo numa linha com cartão marca a compra como cartão (cardPurchase); mudar as parcelas restantes recalcula o total;
  * escolher um cartão numa linha sem parcelas inicia em 1 de 1; mudar descrição, previsto, parcelas,
  * real ou cartão transforma uma cópia gerada em âncora da projeção.
+ * T-0022 F3 (difere da produção): sem cartão não há marca, senão o Real se repetiria nos meses seguintes.
+ * A marca é revista só quando Real ou cartão são editados; uma linha antiga marcada sem cartão perde a marca nessa hora.
  */
 export function patchCardInstallment(row: LineItem, patch: Partial<LineItem>): LineItem {
   const cardChosen = "cardId" in patch && !!patch.cardId && !row.parcelasRestantes ? { parcelasRestantes: 1, parcelaAtual: 1, totalParcelas: 1 } : {};
   const merged: Partial<LineItem> = { ...patch, ...cardChosen };
+  const next = { ...row, ...merged };
+  const mark = !("real" in patch || "cardId" in patch) ? {}
+    : !next.cardId ? (row.cardPurchase ? { cardPurchase: undefined } : {})
+    : next.real > 0 ? { cardPurchase: true } : {};
   return {
-    ...row,
-    ...merged,
-    ...(merged.real !== undefined && merged.real > 0 ? { cardPurchase: true } : {}),
+    ...next,
+    ...mark,
     ...(merged.parcelasRestantes !== undefined ? { totalParcelas: (row.parcelaAtual || 1) + merged.parcelasRestantes - 1 } : {}),
     ...(["item", "previsto", "parcelasRestantes", "real", "cardId"].some((k) => k in patch) ? { installmentGenerated: false } : {}),
   };

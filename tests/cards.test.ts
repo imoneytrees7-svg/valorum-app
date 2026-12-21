@@ -5,7 +5,7 @@ import {
 } from '../src/lib/cards';
 import {moveCardInstallments,projectInstallments} from '../src/lib/installments';
 import {addQuickEntry,monthForDate} from '../src/lib/navigation';
-import {defaultDataForMonth,type MonthRecord} from '../src/lib/types';
+import {defaultDataForMonth,type LineItem,type MonthRecord} from '../src/lib/types';
 
 const month=(key:string):MonthRecord=>({id:key,month_key:key,label:key,year:Number(key.slice(0,4)),active:true,data:defaultDataForMonth(key,true)});
 const card=(over:Partial<CreditCard>={}):CreditCard=>({...newCard('c1'),name:'Principal',limit:5000,...over});
@@ -141,11 +141,42 @@ test('edição de compra parcelada com seletor de cartão',()=>{
   (({parcelasRestantes,parcelaAtual,totalParcelas,cardId,installmentGenerated})=>({parcelasRestantes,parcelaAtual,totalParcelas,cardId,installmentGenerated}))(patchCardInstallment(row,{cardId:'c1'})),
   {parcelasRestantes:1,parcelaAtual:1,totalParcelas:1,cardId:'c1',installmentGenerated:false},
  );
- assert.equal(patchCardInstallment(row,{real:50}).cardPurchase,true);
+ const onCard={...row,cardId:'c1'};
+ assert.equal(patchCardInstallment(onCard,{real:50}).cardPurchase,true);
+ assert.equal(patchCardInstallment(onCard,{real:0}).cardPurchase,undefined);
+ assert.equal(patchCardInstallment({...onCard,cardPurchase:true},{real:0}).cardPurchase,true,'zerar o Real no cartão mantém a marca, como antes');
  assert.equal(patchCardInstallment(row,{real:0}).cardPurchase,undefined);
  assert.equal(patchCardInstallment({...row,parcelaAtual:3},{parcelasRestantes:4}).totalParcelas,6);
  assert.equal(patchCardInstallment(row,{pago:true}).installmentGenerated,true,'marcar pago não ancora a cópia');
  assert.equal(patchCardInstallment({...row,parcelasRestantes:2},{cardId:'c2'}).parcelasRestantes,2);
+});
+
+test('T-0022 F3: parcela sem cartão não vira compra no cartão e o Real não se repete',()=>{
+ const jan=month('2027-01');
+ const row=[{previsto:100},{parcelasRestantes:4},{real:100}].reduce<LineItem>((r,p)=>patchCardInstallment(r,p),{id:'s',item:'Sofá',previsto:0,real:0,parcelasRestantes:0,parcelaAtual:0,totalParcelas:0});
+ assert.equal(row.cardPurchase,undefined);
+ jan.data.parcelamentos=[row];
+ const out=projectInstallments([jan]);
+ assert.deepEqual(out.map(m=>[m.data.parcelamentos[0].real,m.data.parcelamentos[0].previsto]),[[100,100],[0,100],[0,100],[0,100]]);
+ // Editar uma cópia continua transformando-a em âncora, sem marcar cartão.
+ for(const patch of [{item:'Sofá novo'},{previsto:90},{parcelasRestantes:2},{real:100}]){
+  const edited=patchCardInstallment(out[1].data.parcelamentos[0],patch);
+  assert.equal(edited.installmentGenerated,false);assert.equal(edited.cardPurchase,undefined);
+ }
+ // Com cartão, a ordem não importa: Real e depois cartão, ou cartão e depois Real.
+ assert.equal(patchCardInstallment(row,{cardId:'c1'}).cardPurchase,true);
+ assert.equal(patchCardInstallment(patchCardInstallment({...row,real:0},{cardId:'c1'}),{real:100}).cardPurchase,true);
+ assert.equal(patchCardInstallment(patchCardInstallment(row,{cardId:'c1'}),{cardId:undefined}).cardPurchase,undefined,'tirar o cartão tira a marca');
+});
+
+test('T-0022 F3: linha antiga marcada sem cartão fica como está até a pessoa editar Real ou cartão',()=>{
+ const jan=month('2027-01');
+ const old:LineItem={id:'o',item:'Sofá',previsto:100,real:100,cardPurchase:true,parcelasRestantes:3,parcelaAtual:1,totalParcelas:3};
+ jan.data.parcelamentos=[old];
+ assert.deepEqual(projectInstallments([jan]).map(m=>m.data.parcelamentos[0].real),[100,100,100],'dado gravado não é alterado');
+ assert.equal(patchCardInstallment(old,{item:'Outro nome'}).cardPurchase,true);
+ jan.data.parcelamentos=[patchCardInstallment(old,{real:100})];
+ assert.deepEqual(projectInstallments([jan]).map(m=>m.data.parcelamentos[0].real),[100,0,0]);
 });
 
 test('backup: cartões inválidos em qualquer mês são recusados',()=>{
