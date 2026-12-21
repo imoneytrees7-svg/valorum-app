@@ -2,7 +2,6 @@
 html,body,#root{min-width:0;width:100%;margin:0}
 *{box-sizing:border-box}
 body{overflow-wrap:anywhere}
-label:has(input[type=checkbox]){min-height:44px}
 .accounts-panel form input{min-width:0}
 .mobile-connectivity{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:#fff0cc;color:#694d00;font-size:13px}
 /* Alvos de 44 px só em telas de toque ou estreitas: no computador valem os tamanhos do site no ar. */
@@ -10,12 +9,13 @@ label:has(input[type=checkbox]){min-height:44px}
  button,input:not([type=checkbox]),select,textarea,summary{min-height:44px;max-width:100%}
  button{min-width:44px;white-space:normal}
  input,select,textarea{font-size:16px!important;min-width:0}
+ label:has(input[type=checkbox]){min-height:44px}
  input[type=checkbox]{width:24px;height:24px;flex-shrink:0}
 }
 @media (max-width:767px){
  .accounts-panel form input{width:100%}
  .flex.items-center.justify-between,.flex.items-start.justify-between{flex-wrap:wrap}
- .flex>*{min-width:0}
+ .flex>*:not(button){min-width:0}
  #advisor-chat{height:min(600px,75dvh)}
  svg{max-width:100%}p,span,h1,h2,h3{overflow-wrap:anywhere}
 }

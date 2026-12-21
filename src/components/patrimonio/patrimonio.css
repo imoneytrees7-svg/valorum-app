@@ -8,7 +8,7 @@ header>.investment-subtle{font-size:.875rem;line-height:1.45;margin-top:8px}
 .investment-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .investments label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12px}
 .investments label.investment-check{flex-direction:row;align-items:center;gap:12px}
-.v-app .investments :is(input:not([type=checkbox]),select){width:100%;color:#14253b;border-radius:8px;padding:9px 10px}
+.investments :is(input:not([type=checkbox]),select){width:100%;color:#14253b}
 .investments input[type=checkbox]{flex-shrink:0;width:22px;height:22px}
 .investments button{border:1px solid var(--v-line);border-radius:22px;min-height:44px;padding:10px 14px;background:#fff;color:var(--v-ink);font-size:12px;font-weight:600}
 .investments button:hover:not(:disabled){background:var(--v-cream)}

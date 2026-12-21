@@ -5,7 +5,8 @@
 .v-app main .bg-slate-800,.v-app main .bg-slate-900{background:var(--v-navy)}
 .v-app main .bg-slate-50,.v-app main .bg-slate-100{background:var(--v-paper)}
 .v-app main .bg-blue-50,.v-app main .bg-amber-50,.v-app main .bg-emerald-50,.v-app main .bg-rose-50{background:var(--v-cream);color:var(--v-ink)}
-.v-app main :is(input:not([type=checkbox]),select){min-height:44px;border-radius:9px;background:#fff;border:1px solid var(--v-line);padding:7px 9px;min-width:0;font-size:.875rem;line-height:1.4}
+.v-app main input:not([type=checkbox]),.v-app main select{border-radius:9px;background:#fff;border:1px solid var(--v-line);padding:7px 9px;min-width:0}
+.v-app main :is(input:not([type=checkbox]),select){min-height:44px;font-size:.875rem;line-height:1.4}
 .v-app main input[type=checkbox]{accent-color:var(--v-gold)}
 .v-app main .space-y-5>*+*{margin-top:24px}
 .v-app main .space-y-4>*+*{margin-top:20px}
@@ -39,6 +40,12 @@
 .v-app .valorum-metric>div:first-child>span:first-child{text-transform:none;letter-spacing:0;font-size:.8125rem}
 .v-app .valorum-metric [class*=text-slate-400],.v-app .valorum-metric [class*=text-slate-500]{color:var(--v-muted)}
 .v-app .valorum-metric[class*=bg-emerald] [class*=text-]{color:var(--v-champagne)}
+/* Contraste: estes tons do site no ar ficavam abaixo de 4,5:1 sobre o creme ou o azul; escurecidos ou clareados o mínimo. */
+.v-app main .text-slate-500,.v-dialog :is(.text-slate-400,.text-slate-500){color:var(--v-muted)}
+.v-app main .text-amber-600{color:#8a5a00}
+.v-app main .text-emerald-600{color:var(--v-positive)}
+.v-app main .text-rose-600{color:var(--v-negative)}
+.v-app main :is(.bg-slate-800,.bg-slate-900) :is(.text-slate-300,.text-slate-400,.text-slate-500){color:#b4bdcc}
 @media (max-width:650px){
  .v-app main td{padding:7px}
  .v-budget-block table,.v-budget-block tbody{display:block;min-width:0}

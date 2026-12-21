@@ -11,7 +11,7 @@
 .v-auth-brand p{font-weight:600;color:#f3eee2;font-size:.6875rem;letter-spacing:.1em;line-height:1.6;margin:0}
 .access-card h2{letter-spacing:-.02em;color:#f3eee2;font-size:1.375rem;font-weight:600;line-height:1.3;margin:0 0 1.25rem}
 .access-card label{font-weight:500;color:#d8dee8;margin:1rem 0;display:grid;gap:7px;font-size:.875rem;line-height:1.5}
-.access-card input,.access-card textarea{margin:0;min-height:49px;border-radius:12px;border:1px solid #B4BDCC38;background:#060e1c8c;color:#f6f1e4;padding:12px 14px;font-size:1rem;transition:border-color .2s,box-shadow .2s}
+.access-card input,.access-card textarea{margin:0;min-height:48px;border-radius:12px;border:1px solid #B4BDCC38;background:#060e1c8c;color:#f6f1e4;padding:12px 14px;font-size:1rem;transition:border-color .2s,box-shadow .2s}
 .access-card input:focus{border-color:var(--v-gold);box-shadow:0 0 0 3px #c9a35a22;outline:0}
 .access-card form>button{min-height:49px;background:linear-gradient(135deg,#d6b470,#c9a35a);color:var(--v-navy);font-weight:600;border:0;border-radius:12px;margin:6px 0 0;font-size:.9375rem}
 .access-card form>button:hover{filter:brightness(1.05);box-shadow:0 10px 25px -12px #c9a35a77}

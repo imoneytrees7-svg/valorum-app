@@ -67,7 +67,7 @@ export default function BudgetBlock({
   const totalDevido = showPago ? totalReal - totalPago : 0;
 
   return (
-    <div className="bg-white rounded-lg border border-slate-200 overflow-hidden shadow-xs">
+    <div className="v-budget-block bg-white rounded-lg border border-slate-200 overflow-hidden shadow-xs">
       <div className={`px-3.5 py-2 border-b flex items-center justify-between ${a.header}`}>
         <h3 className="text-xs font-bold uppercase tracking-tight">{title}</h3>
         <div className="flex items-center gap-2">
