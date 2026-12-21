@@ -191,9 +191,18 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   const submitQuick = async (input: QuickEntryInput) => {
     const target = monthForDate(allMonths, input.date);
     if (!target) throw Error("Crie o calendário do mês escolhido antes de registrar.");
-    if (input.cardId && !isActiveCard(cards, input.cardId)) throw Error("Selecione um cartão ativo.");
+    // T-0022 F2: vale o cartão do mês da data da compra, que pode ter lista diferente da do mês de referência.
+    // A lista não é gravada aqui: gravá-la trocaria limites, pausas e cartões novos daquele mês.
+    if (input.cardId) {
+      const targetCards = cardsForMonth(allMonths, target.month_key);
+      if (!isActiveCard(targetCards, input.cardId)) {
+        const name = [...targetCards, ...cards].find((c) => c.id === input.cardId)?.name ?? "escolhido";
+        const reason = targetCards.some((c) => c.id === input.cardId) ? "está pausado" : "não está cadastrado";
+        throw Error(`O cartão "${name}" ${reason} em ${target.label} de ${target.year}. Nada foi registrado: escolha outra data ou outro cartão.`);
+      }
+    }
     const result = addQuickEntry(target.data, { ...input, id: crypto.randomUUID(), kind: register! });
-    await saveMonth(target.month_key, { ...result.data, ...(input.cardId ? { creditCards: cards } : {}) });
+    await saveMonth(target.month_key, result.data);
     setUndo({ key: target.month_key, block: result.block, id: result.id });
     setToast(register === "income" ? "Receita registrada." : "Despesa registrada.");
   };
