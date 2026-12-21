@@ -1,0 +1,10 @@
+/* Fontes do site no ar. Licença SIL OFL 1.1 em public/fonts/OFL.txt. Ficam em src/assets para o
+   build colocá-las em /assets, que o service worker já guarda para uso offline. */
+@font-face{font-family:'Cinzel';font-style:normal;font-weight:500;font-display:swap;src:url('../assets/fonts/Cinzel-Medium.ttf') format('truetype')}
+@font-face{font-family:'Cinzel';font-style:normal;font-weight:600;font-display:swap;src:url('../assets/fonts/Cinzel-SemiBold.ttf') format('truetype')}
+@font-face{font-family:'Cinzel';font-style:normal;font-weight:700;font-display:swap;src:url('../assets/fonts/Cinzel-Bold.ttf') format('truetype')}
+@font-face{font-family:'Manrope';font-style:normal;font-weight:300;font-display:swap;src:url('../assets/fonts/Manrope-Light.ttf') format('truetype')}
+@font-face{font-family:'Manrope';font-style:normal;font-weight:400;font-display:swap;src:url('../assets/fonts/Manrope-Regular.ttf') format('truetype')}
+@font-face{font-family:'Manrope';font-style:normal;font-weight:500;font-display:swap;src:url('../assets/fonts/Manrope-Medium.ttf') format('truetype')}
+@font-face{font-family:'Manrope';font-style:normal;font-weight:600;font-display:swap;src:url('../assets/fonts/Manrope-SemiBold.ttf') format('truetype')}
+@font-face{font-family:'Manrope';font-style:normal;font-weight:700;font-display:swap;src:url('../assets/fonts/Manrope-Bold.ttf') format('truetype')}
