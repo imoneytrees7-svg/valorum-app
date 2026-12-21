@@ -20,7 +20,8 @@ export function useOffline() {
     if(!navigator.onLine) return;
     setSyncing(true);
     try {await synchronize();const at=new Date().toISOString();setLastSync(at);localStorage.setItem('valorum-last-'+account().user_id,at);setError('');setRollback(null);}
-    catch(e){setRollback(e instanceof RevisionRollback?e:null);setError(e instanceof Error?e.message:'Falha na sincronização.');}
+    // T-0022 F5: outra falha (rede, por exemplo) não encerra a pendência; só uma sincronização completa ou a escolha da pessoa.
+    catch(e){if(e instanceof RevisionRollback)setRollback(e);setError(e instanceof Error?e.message:'Falha na sincronização.');}
     finally {await refresh();setSyncing(false);channel.current?.postMessage('refresh');}
   },[refresh]);
   useEffect(()=>{

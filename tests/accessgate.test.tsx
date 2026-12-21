@@ -42,6 +42,7 @@ globalThis.fetch=(async(input:any,options?:any)=>{
  srv.writes.push(method+' '+url.search);
  const record=JSON.parse(String(options.body)),key=kind+'/'+record.month_key,cur=srv.docs.get(key);
  if(method==='PATCH'){if(!cur||(guard!==undefined&&cur.updated_at!==guard))return Response.json([]);const next={payload:record.payload,month_key:record.month_key,updated_at:record.updated_at};srv.docs.set(key,next);return Response.json([next]);}
+ if(method==='POST'){const next={payload:record.payload,month_key:record.month_key,updated_at:record.updated_at};srv.docs.set(key,next);return Response.json([next]);}
  throw Error('método inesperado '+method);
 }) as any;
 
@@ -116,6 +117,35 @@ await test('[M-B] RevisionRollback da sincronização abre a tela de reconcilia�
  assert.equal(srv.writes.filter(w=>w.startsWith('PATCH')).length,1);
  const opened:any=await decryptDocument(key,USER,'months','2026-08',srv.docs.get('months/2026-08')!.payload);
  assert.equal(opened.rev,3);assert.deepEqual(opened.row.data,{renda:2});
+ online=false;await act(async()=>{root!.unmount();});root=undefined;
+});
+
+await test('T-0022 F5: o aviso de versão antiga e o botão Revisar ficam depois de salvar outra coisa e de uma falha de rede',async()=>{
+ const key=(globalThis as any).__otherKey as CryptoKey;
+ await edit('months',{month_key:'2026-09',data:{renda:2}});
+ await updateE2eeLocal(l=>({...l,seen:{...(l.seen??{}),'months/2026-09':2}}));
+ srv.docs.set('months/2026-09',{payload:await encryptDocument(key,USER,'months','2026-09',{rev:1,row:{month_key:'2026-09',data:{renda:9}}}),month_key:'2026-09',updated_at:'2026-12-01T00:00:00Z'});
+ online=true;localStorage.setItem('valorum-auto-'+USER,'false');
+ await mount(<App/>);
+ await until(()=>!!document.querySelector('.v-sync'),'app aberto');
+ const warning=()=>document.querySelector('.v-warning')?.textContent??'';
+ const pending=()=>warning().includes('versão mais antiga')&&warning().includes('months/2026-09')&&!!findButton('Revisar');
+ const sync=async()=>{await act(async()=>{(document.querySelector('.v-sync') as HTMLButtonElement).click();});};
+ await sync();await until(pending,'aviso de versão antiga');
+ // Salvar outro lançamento.
+ await click('Registrar receita');
+ await type(document.querySelector('.v-form input[type=number]') as HTMLInputElement,'10');await type(document.querySelector('.v-form input[maxlength="160"]') as HTMLInputElement,'Outra');
+ await act(async()=>{document.querySelector('.v-form')!.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));});
+ await until(()=>text().includes('Receita registrada.'),'lançamento salvo');
+ assert.ok(pending(),'aviso mantido depois de salvar');
+ // Falha de rede numa nova tentativa: mostra a falha e mantém a pendência.
+ const real=globalThis.fetch;globalThis.fetch=(async()=>{throw Error('sem resposta do servidor');}) as any;
+ try{await sync();await until(()=>warning().includes('sem resposta do servidor'),'falha mostrada');}finally{globalThis.fetch=real;}
+ assert.ok(pending(),'aviso mantido depois da falha de rede');
+ // O botão leva à tela de reconciliação; resolvida a pendência, o aviso sai.
+ await click('Revisar');await until(()=>text().includes('A nuvem devolveu uma versão mais antiga de 2026-09'),'tela de reconciliação');
+ await click('Manter a versão deste aparelho');await until(()=>text().includes('Versão deste aparelho mantida'),'mantida');
+ await until(()=>!document.querySelector('.v-warning'),'aviso retirado');
  online=false;await act(async()=>{root!.unmount();});root=undefined;
 });
 

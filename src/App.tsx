@@ -182,6 +182,9 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   const unread = notices.filter((n) => !read.includes(n.id)).length;
   const results = searchTargets(allMonths, query, available);
   const hasConflict = state.entries.some((e) => e.conflict !== undefined);
+  // T-0022 F5: o aviso de versão antiga na nuvem fica enquanto a pendência existir, mesmo que um salvamento limpe state.error.
+  const warnings = [...new Set([state.error, state.rollback?.message ?? ""])].filter(Boolean);
+  if (!warnings.length && hasConflict) warnings.push("Existem alterações em outro dispositivo para revisar.");
   const navItems = (env === "pessoal" ? PERSONAL_SECTIONS : BUSINESS_SECTIONS).filter(([id]) => AVAILABLE_SECTIONS.has(id));
   const displayName = username ?? user.username ?? undefined;
   // Cartões vigentes no mês de referência (lista do mês ou a anterior mais recente), como na produção.
@@ -260,9 +263,9 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
             {onAdmin && <button onClick={onAdmin}>Convites e cadastros</button>}
           </div>
         </div>
-        {(state.error || hasConflict) && (
+        {warnings.length > 0 && (
           <div role="alert" className="v-warning">
-            <span>{state.error || "Existem alterações em outro dispositivo para revisar."}</span>
+            <span>{warnings.join(" ")}</span>
             <button onClick={() => setModal("data")}>Revisar</button>
           </div>
         )}
