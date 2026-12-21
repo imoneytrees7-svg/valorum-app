@@ -86,11 +86,12 @@ export default function MonthView({
               showPago
             />
             <p className="text-xs text-slate-500 px-2">Espelhamento automático: 5 parcelas neste mês geram 4, 3, 2 e 1 nos próximos meses. O mês atual está incluído na contagem. Alterar uma cópia ajusta a projeção a partir daquele mês; remover encerra as cópias seguintes. Parcelas já incluídas na fatura: use Previsto e Parcelas restantes para consulta; mantenha Real em zero para não contar duas vezes. Use Real apenas para pagamentos fora da fatura.</p>
+            {/* T-0022 F4: não gravar aqui a lista de cartões; ela é herdada do mês anterior e ficaria presa neste mês. */}
             <BudgetBlock
               title="Compras parceladas"
               accent="rose"
               items={data.parcelamentos}
-              onChange={(items) => onDataChange({ ...data, creditCards: cards, parcelamentos: items, stoppedInstallments:[...new Set([...(data.stoppedInstallments??[]),...data.parcelamentos.filter(old=>old.installmentGenerated&&!items.some(i=>i.id===old.id)).map(old=>old.installmentSeries!)])] })}
+              onChange={(items) => onDataChange({ ...data, parcelamentos: items, stoppedInstallments:[...new Set([...(data.stoppedInstallments??[]),...data.parcelamentos.filter(old=>old.installmentGenerated&&!items.some(i=>i.id===old.id)).map(old=>old.installmentSeries!)])] })}
               showParcelas
               showPago
               cards={cards}

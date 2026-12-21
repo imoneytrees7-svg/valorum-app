@@ -75,3 +75,26 @@ await test('F2: cartão pausado ou não cadastrado no mês da data é recusado s
  await type(date,'2027-10-05');await submit();await settle(()=>!$('[role=dialog]'),'compra registrada');
  assert.ok((await stored('2027-10')).parcelamentos.some((r:any)=>r.item==='Fone'&&r.parcelasRestantes===3));
 });
+
+const block=(title:string)=>[...document.querySelectorAll('main div.bg-white')].filter(d=>byText('h3',title,d)).at(-1)!;
+const addRow=async(title:string)=>{const n=block(title).querySelectorAll('tbody tr').length;await click(byText('button','Adicionar linha',block(title)));await settle(()=>block(title).querySelectorAll('tbody tr').length>=Math.max(1,n)&&!!block(title).querySelector('tbody tr:last-child input'),'linha nova');};
+
+await test('F4: editar Compras parceladas não prende a lista de cartões no mês',async()=>{
+ await open();
+ // Novembro editado antes de existir qualquer cartão.
+ await reference('2027-11');await nav('Meses');await addRow('Compras parceladas');
+ await settle(async()=>!!(await stored('2027-11')),'mês gravado');
+ assert.equal('creditCards' in await stored('2027-11'),false);
+ // Cartão criado em outubro vale em novembro.
+ await reference('2027-10');await nav('Cartões');await click(byText('.v-pill','Cadastrar primeiro cartão'));
+ await type($('[role=dialog] input[maxlength="100"]'),'Verde');await submit();await settle(()=>!$('[role=dialog]')&&!!$('.v-credit-card'),'cartão salvo');
+ await reference('2027-11');await settle(()=>!!byText('.v-card-tabs button','Verde'),'cartão herdado em novembro');
+});
+
+await test('F4: mês com lista própria mantém a lista ao editar Compras parceladas',async()=>{
+ const own=[card('Principal',{limit:9000})];
+ await open({'2027-10':{creditCards:[card('Principal')]},'2027-11':{creditCards:own}});
+ await reference('2027-11');await nav('Meses');await addRow('Compras parceladas');
+ await settle(async()=>!!(await stored('2027-11')).parcelamentos,'mês gravado');
+ assert.deepEqual((await stored('2027-11')).creditCards,own);
+});
