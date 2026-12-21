@@ -1,0 +1,62 @@
+/* Telas dentro de .v-app main (Meses, Consolidado, Auditoria, Empresarial): visual do site no ar (T-0024).
+   Ajusta os utilitários já usados nas telas; até 650 px as tabelas viram blocos com o rótulo de cada coluna. */
+.v-app main h1{color:var(--v-ink);font-size:clamp(1.5rem,2.4vw,2rem);font-weight:600;line-height:1.2;letter-spacing:-.03em}
+.v-app main .bg-white{background:#fff;border-color:var(--v-line);box-shadow:none;border-radius:22px}
+.v-app main .bg-slate-800,.v-app main .bg-slate-900{background:var(--v-navy)}
+.v-app main .bg-slate-50,.v-app main .bg-slate-100{background:var(--v-paper)}
+.v-app main .bg-blue-50,.v-app main .bg-amber-50,.v-app main .bg-emerald-50,.v-app main .bg-rose-50{background:var(--v-cream);color:var(--v-ink)}
+.v-app main :is(input:not([type=checkbox]),select){min-height:44px;border-radius:9px;background:#fff;border:1px solid var(--v-line);padding:7px 9px;min-width:0;font-size:.875rem;line-height:1.4}
+.v-app main input[type=checkbox]{accent-color:var(--v-gold)}
+.v-app main .space-y-5>*+*{margin-top:24px}
+.v-app main .space-y-4>*+*{margin-top:20px}
+.v-app main .rounded-lg{border-radius:18px}
+.v-app main table{min-width:0!important;width:100%;font-variant-numeric:tabular-nums}
+.v-app main th{white-space:normal;font-size:.75rem!important;letter-spacing:.015em;font-weight:600;line-height:1.4}
+.v-app main td{min-width:0;padding-block:10px}
+.v-app .valorum-metric{border:0;border-radius:20px!important;padding:1.125rem;gap:.5rem}
+.v-app .valorum-metric[class*=bg-emerald]{background:var(--v-navy);color:var(--v-champagne)}
+.v-app .v-budget-block{border:0!important;border-radius:24px!important;padding:9px 10px}
+.v-budget-block>div:first-child{background:#fff!important;border-color:var(--v-line);padding:16px 12px;gap:.75rem;flex-wrap:wrap}
+.v-budget-block h3{font-size:14px!important;text-transform:none;letter-spacing:-.02em;font-weight:600}
+.v-budget-block table{table-layout:fixed}
+.v-budget-block td:first-child{width:36%}
+.v-budget-block th.w-24{width:22%}
+.v-budget-block td input{min-width:0!important;width:100%;font-size:.875rem!important}
+.v-budget-block button[title]{display:inline-grid;place-items:center;min-width:44px;min-height:44px}
+.v-budget-block table button{padding:0}
+.v-budget-block>div:last-child{background:transparent!important;border:0}
+.v-budget-block>div:last-child button{min-height:44px;font-size:12px;padding-left:10px;color:#8c6a27}
+.v-app main button:not(.v-icon):not(.v-orb){transition:background .18s,color .18s,box-shadow .18s}
+.v-private input[type=number]{-webkit-text-security:disc}
+.v-app main svg{max-width:100%}
+.v-budget-block th.w-12{width:54px;white-space:nowrap;padding-inline:4px}
+.v-expense-card-label{display:grid;gap:.25rem;margin-top:.5rem;font-size:.75rem;color:var(--v-muted)}
+.v-expense-card-label select{width:100%;max-width:100%}
+.v-budget-block>div:first-child>div{flex-wrap:wrap}
+.v-app main .text-xs,.v-app main [class*="text-[9px]"],.v-app main [class*="text-[10px]"],.v-app main [class*="text-[11px]"]{font-size:.75rem;line-height:1.6}
+.v-app .valorum-metric .text-lg{font-size:clamp(1.25rem,1.8vw,1.5rem);font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.v-app .valorum-metric>div:first-child{gap:.5rem;align-items:flex-start}
+.v-app .valorum-metric>div:first-child>span:first-child{text-transform:none;letter-spacing:0;font-size:.8125rem}
+.v-app .valorum-metric [class*=text-slate-400],.v-app .valorum-metric [class*=text-slate-500]{color:var(--v-muted)}
+.v-app .valorum-metric[class*=bg-emerald] [class*=text-]{color:var(--v-champagne)}
+@media (max-width:650px){
+ .v-app main td{padding:7px}
+ .v-budget-block table,.v-budget-block tbody{display:block;min-width:0}
+ .v-budget-block thead{display:none}
+ .v-budget-block tr{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:12px 4px;border-bottom:1px solid var(--v-line)}
+ .v-budget-block td{display:block;width:auto!important;padding:0!important;text-align:left}
+ .v-budget-block td:first-child{grid-column:1/-1}
+ .v-budget-block td input{min-height:44px!important}
+ .v-budget-block td:last-child{justify-self:end;align-self:end}
+ .v-app div:has(>table){overflow-x:visible}
+ .v-app main table,.v-app main tbody,.v-app main tfoot{display:block;width:100%;min-width:0!important}
+ .v-app main thead{display:none}
+ .v-app main tbody>tr,.v-app main tfoot>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 10px;border-bottom:1px solid var(--v-line)}
+ .v-app main tbody>tr>td,.v-app main tfoot>tr>td{display:block;padding:0!important;min-width:0;overflow-wrap:anywhere;text-align:left;font-size:12px}
+ .v-app main tbody>tr>td:first-child,.v-app main tfoot>tr>td:first-child{grid-column:1/-1;font-weight:600}
+ .v-app main td[data-label]:before{content:attr(data-label);display:block;color:var(--v-muted);margin-bottom:6px;font-size:.75rem;font-weight:500;line-height:1.5}
+ .v-app main td[colspan]{grid-column:1/-1}
+ .v-app main .v-budget-block tbody>tr{gap:7px;padding:12px 4px}
+ .v-app main :is(input:not([type=checkbox]),select),.v-budget-block td input{font-size:1rem!important}
+ .v-app .valorum-metric{padding:1rem}
+}

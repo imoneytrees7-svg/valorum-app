@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { ArrowLeft, Check, ChevronRight, CreditCard as CardIcon, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CreditCard as CardIcon, Plus } from "lucide-react";
 import Dialog from "../shell/Dialog";
 import { fmtBRL, fmtPct } from "../../lib/calc";
 import { associateInstallment, cardUsage, installmentValue, newCard, unassignedInstallments, upsertCard, type CreditCard } from "../../lib/cards";
 import type { MonthData } from "../../lib/types";
-import "./cards.css";
 
 type Props = {
   data: MonthData;
@@ -52,7 +51,7 @@ export default function CardsView({ data, cards, monthLabel, onSave, onRegister 
       {cards.length && card && use ? (
         <div className="v-cards-grid">
           <section className="v-card">
-            <div className="v-card-tabs" role="group" aria-label="Cartões cadastrados">
+            <div className="v-segment v-card-tabs" role="group" aria-label="Cartões cadastrados">
               {cards.map((c) => (
                 <button key={c.id} aria-pressed={c.id === card.id} onClick={() => { setSelectedId(c.id); setFlipped(false); }}>{c.name}</button>
               ))}
@@ -107,7 +106,7 @@ export default function CardsView({ data, cards, monthLabel, onSave, onRegister 
               {!use.rows.length && <p className="v-empty">Associe suas compras parceladas para visualizar o valor da parcela e a quantidade restante.</p>}
             </div>
             <button className="v-pill v-primary" disabled={card.paused} onClick={() => onRegister(card.id)}><Plus size={16} />Registrar compra</button>
-            <button className="v-text-button" disabled={!unassigned.length} onClick={() => setAssociating(true)}>Associar compras parceladas <ChevronRight size={16} /></button>
+            <button className="v-text-button" disabled={!unassigned.length} onClick={() => setAssociating(true)}>Associar compras parceladas <ArrowRight size={16} /></button>
           </section>
         </div>
       ) : (

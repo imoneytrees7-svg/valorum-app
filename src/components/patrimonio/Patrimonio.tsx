@@ -11,7 +11,6 @@ import EventsPanel from "./EventsPanel";
 import { Metric, NumberField } from "./fields";
 import Planner from "./Planner";
 import PositionForm, { type EditablePosition } from "./PositionForm";
-import "./patrimonio.css";
 
 type Save = (data: PortfolioData) => Promise<void>;
 type Attempt = (action: () => Promise<void>) => Promise<void>;

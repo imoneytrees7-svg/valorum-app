@@ -1,28 +1,21 @@
-/* Isolated mobile application. Never imported by the web project. */
-:root{color-scheme:light}
+/* Ajustes para toque e para o aplicativo nativo. O visual vem de styles/, shell, patrimonio, cards e acesso (T-0024). */
 html,body,#root{min-width:0;width:100%;margin:0}
 *{box-sizing:border-box}
 body{overflow-wrap:anywhere}
-#root{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-button,input:not([type=checkbox]),select,textarea,summary{min-height:48px;max-width:100%}
-button{min-width:48px;white-space:normal}input,select,textarea{font-size:16px!important;min-width:0}
-input[type=checkbox]{width:24px;height:24px;flex-shrink:0}label:has(input[type=checkbox]){min-height:48px}
-.access-page{min-height:100vh;min-height:100dvh;padding:20px 16px}.access-card{padding:24px 18px}
-.access-card form input{min-width:0}.accounts-panel{margin:0;padding:16px}.accounts-panel section{padding:16px}.accounts-panel form input{min-width:0;width:100%}
-.mobile-connectivity{padding:10px 16px;background:#fff0cc;color:#694d00;font-size:13px}
-@media(max-width:767px){
- .mobile-table,.mobile-table tbody,.mobile-table tfoot{display:block;width:100%;min-width:0}
- .mobile-table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
- .mobile-table tr{display:block;border:1px solid #dce1e8;border-radius:12px;margin:10px 0;padding:10px;background:#fff}
- .mobile-table td{display:block;width:100%!important;max-width:100%;padding:8px!important;text-align:left}
- .mobile-table td::before{content:attr(data-label);display:block;font-size:12px;font-weight:600;color:#526174;margin-bottom:5px}
- .mobile-table td:empty{display:none}.mobile-table td input{width:100%;max-width:100%}.mobile-table caption{display:block}
- .grid{grid-template-columns:minmax(0,1fr)!important}.grid>*{min-width:0}
- .access-card nav{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+label:has(input[type=checkbox]){min-height:44px}
+.accounts-panel form input{min-width:0}
+.mobile-connectivity{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:#fff0cc;color:#694d00;font-size:13px}
+/* Alvos de 44 px só em telas de toque ou estreitas: no computador valem os tamanhos do site no ar. */
+@media (max-width:767px),(pointer:coarse){
+ button,input:not([type=checkbox]),select,textarea,summary{min-height:44px;max-width:100%}
+ button{min-width:44px;white-space:normal}
+ input,select,textarea{font-size:16px!important;min-width:0}
+ input[type=checkbox]{width:24px;height:24px;flex-shrink:0}
+}
+@media (max-width:767px){
+ .accounts-panel form input{width:100%}
  .flex.items-center.justify-between,.flex.items-start.justify-between{flex-wrap:wrap}
- .flex>*{min-width:0}.account-bar{padding:12px;font-size:12px}
- .valorum-masthead{min-height:100px!important;padding:18px!important}
+ .flex>*{min-width:0}
  #advisor-chat{height:min(600px,75dvh)}
  svg{max-width:100%}p,span,h1,h2,h3{overflow-wrap:anywhere}
 }
-

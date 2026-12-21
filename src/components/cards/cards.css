@@ -1,34 +1,38 @@
-/* Página Cartões (produção 25/10). A folha da produção não faz parte da referência: nomes de classe
-   do bundle, visual reescrito. Mobile primeiro; o giro do cartão respeita prefers-reduced-motion. */
-.v-card-view{display:flex;flex-direction:column;gap:12px}
-.v-cards-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-@media (min-width:900px){.v-cards-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.v-card-tabs{display:flex;gap:4px;overflow-x:auto;padding:4px;border-radius:999px;background:var(--v-paper,#F6F4EF)}
-.v-card-tabs button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:999px;background:none;font-size:13px;font-weight:600;color:var(--v-muted,#5E6675)}
-.v-card-tabs button[aria-pressed=true]{background:var(--v-navy,#0C1A2E);color:#fff}
-.v-credit-card{position:relative;display:block;width:100%;max-width:380px;aspect-ratio:1.586;margin:0 auto;padding:0;border-radius:18px;background:none;perspective:1000px;text-align:left}
-.v-credit-front,.v-credit-back{position:absolute;inset:0;border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;background:linear-gradient(135deg,#0C1A2E,#1E3354);backface-visibility:hidden;transition:transform .5s ease;box-shadow:0 10px 24px rgba(12,26,46,.25)}
-.v-credit-card.gold .v-credit-front,.v-credit-card.gold .v-credit-back{background:linear-gradient(135deg,#C9A35A,#8C6B2E);color:#0C1A2E}
-.v-credit-card.paused .v-credit-front{filter:grayscale(.7);opacity:.8}
-.v-credit-back{transform:rotateY(180deg)}
-.v-credit-card.flipped .v-credit-front{transform:rotateY(180deg)}
-.v-credit-card.flipped .v-credit-back{transform:rotateY(360deg)}
-.v-credit-front>span{display:flex;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.18em;font-weight:700}
-.v-credit-front strong{font-size:18px}
-.v-credit-front small{font-size:15px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
-.v-credit-front>span:last-child b{font-size:10px;letter-spacing:.12em}
-.v-credit-back>div{height:38px;margin:0 -18px;background:rgba(0,0,0,.55)}
-.v-credit-back p{font-size:13px;margin:0}.v-credit-back small{font-size:11px;opacity:.8}
-@media (prefers-reduced-motion:reduce){.v-credit-front,.v-credit-back{transition:none}}
-.v-credit-details{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.v-credit-details span{display:flex;flex-direction:column;font-size:12px;color:var(--v-muted,#5E6675)}
-.v-credit-details strong{font-size:16px;color:var(--v-ink,#1B2433)}
+/* Página Cartões: visual do site no ar (T-0024). O giro do cartão respeita prefers-reduced-motion. */
+.v-cards-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:24px}
+.v-cards-grid>.v-card{display:flex;flex-direction:column;gap:22px}
+.v-card-tabs{flex-wrap:wrap;align-self:flex-start}
 .v-card-actions{display:flex;flex-wrap:wrap;gap:8px}
-.v-empty-state{align-items:center;text-align:center}
-.v-empty-state h2{font-size:18px;margin:0}.v-empty-state p{font-size:13px;color:var(--v-muted,#5E6675);margin:0;max-width:420px}
-.v-associate-list{display:flex;flex-direction:column;gap:8px}
-.v-associate-list button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:8px 12px;border:1px solid var(--v-line,#E6E2D8);border-radius:12px;background:#fff;text-align:left}
-.v-associate-list small{display:block;font-size:12px;color:var(--v-muted,#5E6675)}
-.v-form-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.v-expense-card-label{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:10px;color:#64748b}
-.v-expense-card-label select{font-size:11px;border:1px solid #e2e8f0;border-radius:6px;padding:2px 4px;background:#fff;max-width:160px}
+.v-credit-card{aspect-ratio:1.68;width:100%;max-width:430px;border-radius:22px;background:var(--v-navy);color:var(--v-champagne);text-align:left;position:relative;perspective:1000px;border:1px solid #213b5d;overflow:hidden;transition:filter .3s}
+.v-credit-card.gold{background:linear-gradient(130deg,#e8d8b2,#c9a35a);color:var(--v-navy);border-color:var(--v-gold)}
+.v-credit-card.paused{filter:grayscale(1);opacity:.7}
+.v-credit-front{position:absolute;inset:0;padding:26px;backface-visibility:hidden;transition:transform .5s var(--v-ease);display:flex;flex-direction:column;justify-content:space-between}
+.v-credit-back{position:absolute;inset:0;padding:26px;backface-visibility:hidden;transition:transform .5s var(--v-ease);display:flex;flex-direction:column;justify-content:space-between;transform:rotateY(-180deg);font-size:12px;line-height:1.7}
+.v-credit-front>span:first-child{font-family:Cinzel,serif;font-size:13px;letter-spacing:.16em;display:flex;justify-content:space-between;align-items:center}
+.v-credit-front>strong{font-size:22px;font-weight:400}
+.v-credit-front>small{font-size:17px;letter-spacing:.13em}
+.v-credit-front>span:last-child{display:flex;justify-content:space-between;gap:12px;font-size:.75rem;line-height:1.5;letter-spacing:.025em}
+.v-credit-back>div{height:32px;background:#060d1966;margin:0 -26px}
+.v-credit-back small{opacity:.7;font-size:.75rem;line-height:1.5;letter-spacing:.025em}
+.v-credit-card.flipped .v-credit-front{transform:rotateY(180deg)}
+.v-credit-card.flipped .v-credit-back{transform:rotateY(0)}
+.v-credit-details{display:flex;justify-content:space-between;gap:12px}
+.v-credit-details>span{display:grid;gap:8px;color:var(--v-muted);font-size:12px}
+.v-credit-details strong{font-size:20px;font-weight:400;color:var(--v-ink)}
+.v-empty-state{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;padding:55px 24px}
+.v-empty-state h2{font-size:22px;font-weight:500}
+.v-empty-state p{max-width:420px;color:var(--v-muted);font-size:13px;line-height:1.8}
+.v-associate-list{display:grid;gap:10px;margin-top:16px}
+.v-associate-list button{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:50px;padding:10px 12px;border:1px solid var(--v-line);border-radius:12px;background:#fff;text-align:left;font-size:13px}
+.v-associate-list span{display:grid;gap:5px}
+.v-associate-list small{color:var(--v-muted);font-size:.75rem;line-height:1.5}
+@media (prefers-reduced-motion:reduce){
+ .v-credit-front,.v-credit-back{transition:none}
+}
+@media (max-width:900px){
+ .v-cards-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:650px){
+ .v-cards-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+ .v-credit-front,.v-credit-back{padding:23px}
+}
