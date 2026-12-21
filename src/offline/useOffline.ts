@@ -1,9 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {account} from '../auth/vault';
-import { type Entry, type Table, type Row, allEntries, edit, initialize } from './store';
+import { type Entry, type Table, type Row, allEntries, edit, entryKey, initialize } from './store';
 import { synchronize, RevisionRollback, keepDeviceMonth, acceptCloudMonth } from './sync';
+// T-0022 F6: edição já feita na tela e ainda não gravada no cofre, por tabela/mês. `seq` identifica a mais recente.
+type Draft={seq:number;table:Table;row:Row};
+/** Registros do cofre com as edições em gravação por cima (mesma junção que edit() faz ao gravar). */
+function withDrafts(stored:Entry[],drafts:Record<string,Draft>):Entry[]{
+  const keys=Object.keys(drafts);if(!keys.length)return stored;
+  const merged=stored.map(e=>drafts[e.key]?{...e,dirty:true,row:{...e.row,...drafts[e.key].row}}:e);
+  for(const key of keys)if(!stored.some(e=>e.key===key))merged.push({key,table:drafts[key].table,row:drafts[key].row,base:null,dirty:true,revision:0,changedAt:new Date().toISOString()});
+  return merged;
+}
 export function useOffline() {
-  const [entries,setEntries]=useState<Entry[]>([]);
+  const [stored,setStored]=useState<Entry[]>([]);
+  const [drafts,setDrafts]=useState<Record<string,Draft>>({});
+  const entries=useMemo(()=>withDrafts(stored,drafts),[stored,drafts]);
+  const draftSeq=useRef(0);
+  const reads=useRef({started:0,applied:0});
   const [ready,setReady]=useState(false);
   const [error,setError]=useState('');
   const [syncing,setSyncing]=useState(false);
@@ -15,7 +28,8 @@ export function useOffline() {
   const [lastSync,setLastSync]=useState(()=>localStorage.getItem('valorum-last-'+account().user_id)??'');
   const timer=useRef<ReturnType<typeof setTimeout>>();
   const channel=useRef<BroadcastChannel>();
-  const refresh=useCallback(async()=>setEntries(await allEntries()),[]);
+  // Leituras simultâneas podem terminar fora de ordem: uma leitura mais antiga não substitui uma mais nova.
+  const refresh=useCallback(async()=>{const n=++reads.current.started;const next=await allEntries();if(n>reads.current.applied){reads.current.applied=n;setStored(next);}},[]);
   const sync=useCallback(async()=>{
     if(!navigator.onLine) return;
     setSyncing(true);
@@ -37,18 +51,22 @@ export function useOffline() {
     const interval=setInterval(()=>void sync(),60000);
     return()=>clearInterval(interval);
   },[ready,online,auto,sync]);
-  const queueSignature=entries.filter(e=>e.dirty&&e.conflict===undefined).map(e=>`${e.key}:${e.revision}`).join("|");
+  const queueSignature=stored.filter(e=>e.dirty&&e.conflict===undefined).map(e=>`${e.key}:${e.revision}`).join("|");
   useEffect(()=>{
     if(!ready||!online||!auto||!queueSignature) return;
     timer.current=setTimeout(()=>void sync(),1200);return()=>clearTimeout(timer.current);
   },[queueSignature,ready,online,auto,sync]);
-  // Each edit is committed locally before displaying the successful value.
+  // T-0022 F6: a edição aparece na tela na hora (rascunho), para a próxima tecla partir dela e não do último valor gravado.
+  // As gravações seguem uma a uma, na ordem (trava do cofre). O rascunho sai quando a gravação mais recente do mês termina:
+  // gravou, vale o cofre; falhou, a tela volta ao último valor gravado, com o aviso. "saving" bloqueia a saída até lá.
+  // draft=false (formulários com botão de salvar): a tela só mostra o valor depois de gravado, salvo se já houver rascunho do mês.
   // Retorna true quando gravou (a produção usa o retorno para avisar falhas no lançamento rápido).
-  const save=useCallback(async(table:Table,row:Row):Promise<boolean>=>{
-    setSaving(n=>n+1);
+  const save=useCallback(async(table:Table,row:Row,draft=true):Promise<boolean>=>{
+    const key=entryKey(table,row.month_key),seq=++draftSeq.current;
+    setSaving(n=>n+1);setDrafts(d=>draft||d[key]?{...d,[key]:{seq,table,row}}:d);
     try{await edit(table,row);await refresh();setError('');channel.current?.postMessage('refresh');return true;}
     catch{setError('Falha ao salvar neste dispositivo. A última alteração não foi gravada. Exporte um backup e verifique o espaço disponível.');return false;}
-    finally{setSaving(n=>n-1);}
+    finally{setDrafts(d=>{if(d[key]?.seq!==seq)return d;const rest={...d};delete rest[key];return rest;});setSaving(n=>n-1);}
   },[refresh]);
   useEffect(()=>{const handler=(e:BeforeUnloadEvent)=>{if(saving){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler);},[saving]);
   // Erros sobem para a tela de reconciliação, que os mostra; em caso de sucesso, sincroniza de novo.

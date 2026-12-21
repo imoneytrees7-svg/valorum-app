@@ -8,7 +8,7 @@ import {
   monthIndex, monthSummaryText, referenceMonth, removeQuickEntry, routeFromHash, searchTargets, sectionOf,
   type QuickBlock, type QuickKind, type Section,
 } from "./lib/navigation";
-import { createCalendar, allEntries } from "./offline/store";
+import { createCalendar } from "./offline/store";
 import { type MonthData, type MonthRecord, type ChecklistState, defaultDataForMonth, emptyChecklist } from "./lib/types";
 import { type BizMonthData, type BizKpis, type BizMonthRecord, emptyBizMonthData, emptyBizKpis } from "./lib/bizTypes";
 import MonthView from "./components/MonthView";
@@ -89,13 +89,14 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   const lastSavedAt = state.entries.length ? new Date(Math.max(...state.entries.map((e) => Date.parse(e.changedAt)))).toLocaleTimeString("pt-BR") : null;
 
   // Grava um mês pessoal recusando conflito pendente e falha de gravação (mensagens da produção).
-  const saveMonth = async (key: string, data: MonthData) => {
+  // draft: edição direta na tela (cada tecla) aparece antes de gravar; os formulários passam false e esperam a gravação.
+  const saveMonth = async (key: string, data: MonthData, draft = true) => {
     const month = allMonths.find((m) => m.month_key === key);
     if (!month) throw Error("Crie o calendário deste mês antes de salvar.");
     if (data.creditCards !== undefined) validateCards(data.creditCards);
     if (state.entries.some((e) => e.table === "months" && e.row.month_key === key && e.conflict !== undefined)) throw Error("Resolva o conflito deste mês em Dados e sincronização.");
     validatePortfolioData(data as PortfolioData);
-    if (!(await state.save("months", { month_key: key, label: month.label, year: month.year, active: month.active, data }))) throw Error("A alteração não foi salva. Confira o painel de dados.");
+    if (!(await state.save("months", { month_key: key, label: month.label, year: month.year, active: month.active, data }, draft))) throw Error("A alteração não foi salva. Confira o painel de dados.");
   };
   const handleDataChange = (key: string, data: MonthData) => { saveMonth(key, data).catch((e: Error) => state.setError(e.message)); };
   const handleChecklistChange = (key: string, c: ChecklistState) => { void state.save("checklist_state", { month_key: key, paid_self_first: c.paid_self_first, lived_three_steps_below: c.lived_three_steps_below, reinvested_dividends: c.reinvested_dividends }); };
@@ -205,14 +206,15 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
       }
     }
     const result = addQuickEntry(target.data, { ...input, id: crypto.randomUUID(), kind: register! });
-    await saveMonth(target.month_key, result.data);
+    await saveMonth(target.month_key, result.data, false);
     setUndo({ key: target.month_key, block: result.block, id: result.id });
     setToast(register === "income" ? "Receita registrada." : "Despesa registrada.");
   };
   const undoQuick = async () => {
     if (!undo) return;
     try {
-      const entry = (await allEntries()).find((e) => e.table === "months" && e.row.month_key === undo.key);
+      // Parte do que está na tela (inclui edições ainda em gravação), para não desfazer o que veio depois.
+      const entry = state.entries.find((e) => e.table === "months" && e.row.month_key === undo.key);
       if (!entry || entry.conflict !== undefined) throw Error("Revise o registro no mês antes de desfazer.");
       await saveMonth(undo.key, removeQuickEntry(entry.row.data as MonthData, undo.block, undo.id));
       setUndo(null);
@@ -282,9 +284,9 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
             view === "overview" ? (
               <Overview month={reference} months={allMonths} username={displayName ?? ""} state={state} masked={masked} onMask={toggleMask} onOpen={open} onRegister={setRegister} onMore={() => setModal("actions")} />
             ) : view === "investments" ? (
-              <Patrimonio key={investMonth ?? reference.month_key} months={allMonths} initialMonth={investMonth ?? reference.month_key} busy={saving} conflict={state.entries.some((e) => e.table === "months" && e.conflict !== undefined)} onSave={saveMonth} />
+              <Patrimonio key={investMonth ?? reference.month_key} months={allMonths} initialMonth={investMonth ?? reference.month_key} busy={saving} conflict={state.entries.some((e) => e.table === "months" && e.conflict !== undefined)} onSave={(key, d) => saveMonth(key, d, false)} />
             ) : view === "cards" ? (
-              <CardsView key={reference.month_key} data={reference.data} cards={cards} monthLabel={reference.label} onSave={(d) => saveMonth(reference.month_key, d)} onRegister={(id) => { setRegisterCard(id); setRegister("expense"); }} />
+              <CardsView key={reference.month_key} data={reference.data} cards={cards} monthLabel={reference.label} onSave={(d) => saveMonth(reference.month_key, d, false)} onRegister={(id) => { setRegisterCard(id); setRegister("expense"); }} />
             ) : view === "audit" ? (
               <FinancialForecast key={year} months={months} onSave={handleDataChange} />
             ) : view === "dashboard" ? (

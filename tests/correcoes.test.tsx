@@ -7,7 +7,7 @@ const React=await import('react');
 const act=React.act;
 const {createRoot}=await import('react-dom/client');
 const {unlock}=await import('../src/auth/vault');
-const {allEntries,edit}=await import('../src/offline/store');
+const {allEntries,allHistory,edit}=await import('../src/offline/store');
 const {newCard}=await import('../src/lib/cards');
 const {default:App}=await import('../src/App');
 
@@ -97,4 +97,88 @@ await test('F4: mês com lista própria mantém a lista ao editar Compras parcel
  await reference('2027-11');await nav('Meses');await addRow('Compras parceladas');
  await settle(async()=>!!(await stored('2027-11')).parcelamentos,'mês gravado');
  assert.deepEqual((await stored('2027-11')).creditCards,own);
+});
+
+// F6: cofre lento e com fila, como navigator.locks no navegador (o simulado de tests/setup/dom.mjs não tem fila).
+const realLocks=navigator.locks;let failWrites=0;
+function slowVault(ms:number){
+ const queues=new Map<string,Promise<unknown>>();
+ (navigator as any).locks={request:(name:string,...args:any[])=>{
+  const run=(queues.get(name)??Promise.resolve()).catch(()=>{}).then(async()=>{await pause(ms);if(failWrites>0&&name.startsWith('valorum-vault-')){failWrites--;throw Error('falha simulada de gravação');}return args.at(-1)();});
+  queues.set(name,run);return run;
+ }};
+}
+const key=(el:Element,value:string)=>act(()=>setValue(el,value));// uma tecla, sem esperar a gravação
+const typeFast=(field:()=>Element,text:string)=>{for(const ch of text)key(field(),(field() as HTMLInputElement).value+ch);};
+const saved=()=>settle(()=>!/Salvando/.test(document.body.textContent!),'gravações concluídas');
+const field=(title:string,n:number)=>block(title).querySelectorAll('tbody tr:last-child input')[n] as HTMLInputElement;
+const leaving=()=>{const e=new dom.window.Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;};
+
+await test('F6: teclas seguidas, campos e blocos diferentes do mesmo mês não se sobrescrevem antes de a gravação terminar',async()=>{
+ await open();await nav('Meses');await addRow('Compras parceladas');await addRow('Bloco de Entradas');await saved();
+ slowVault(15);
+ try{
+  const buy='Compras parceladas',income='Bloco de Entradas';
+  typeFast(()=>field(buy,0),'Supermercado do bairro');
+  assert.equal(field(buy,0).value,'Supermercado do bairro','aparece na hora');
+  typeFast(()=>field(buy,1),'150');typeFast(()=>field(buy,2),'75');
+  typeFast(()=>field(income,0),'Salário');typeFast(()=>field(income,2),'900');
+  assert.equal(leaving(),true,'saída bloqueada com gravação pendente');
+  await saved();
+  assert.equal(leaving(),false);
+  const data=await stored('2027-10');
+  const row=data.parcelamentos.at(-1),entry=data.entradas.at(-1);
+  assert.deepEqual([row.item,row.previsto,row.real,entry.item,entry.real],['Supermercado do bairro',150,75,'Salário',900]);
+  assert.deepEqual([field(buy,0).value,field(buy,1).value,field(buy,2).value,field(income,0).value],['Supermercado do bairro','150','75','Salário']);
+  // Ordem: o histórico guarda cada valor anterior na sequência digitada.
+  const names=(await allHistory()).map(h=>(h.row.data as any)?.parcelamentos?.at(-1)?.item).filter((n,i,all)=>n&&n!==all[i-1]);
+  assert.deepEqual(names,Array.from('Supermercado do bairro',(_,i)=>'Supermercado do bairro'.slice(0,i+1)));
+ }finally{(navigator as any).locks=realLocks;}
+});
+
+await test('F6: falha ao gravar é avisada e a tela volta ao último valor gravado; a edição seguinte parte dele',async()=>{
+ await open();await nav('Meses');await addRow('Compras parceladas');await saved();
+ slowVault(15);
+ try{
+  typeFast(()=>field('Compras parceladas',0),'Ab');await saved();
+  failWrites=1;key(field('Compras parceladas',0),'Abc');
+  assert.equal(field('Compras parceladas',0).value,'Abc');
+  await saved();
+  assert.match($('.v-warning')!.textContent!,/A alteração não foi salva/);
+  assert.equal(field('Compras parceladas',0).value,'Ab','não fica na tela como se estivesse salva');
+  assert.equal((await stored('2027-10')).parcelamentos.at(-1).item,'Ab');
+  typeFast(()=>field('Compras parceladas',0),'d');await saved();
+  assert.equal((await stored('2027-10')).parcelamentos.at(-1).item,'Abd');assert.equal($('.v-warning'),null);
+ }finally{failWrites=0;(navigator as any).locks=realLocks;}
+});
+
+await test('F6: desfazer o lançamento rápido não apaga uma edição do mesmo mês ainda em gravação',async()=>{
+ await open();await nav('Meses');await addRow('Compras parceladas');await saved();
+ await nav('Visão geral');await click(byText('.v-pill','Registrar receita'));
+ await type($('.v-form input[type=number]'),'10');await type($('.v-form input[maxlength="160"]'),'Engano');await submit();
+ await settle(()=>!!byText('.v-toast button','Desfazer'),'lançamento');
+ await nav('Meses');slowVault(15);
+ try{
+  typeFast(()=>field('Compras parceladas',0),'Mesa');
+  await click(byText('.v-toast button','Desfazer'));await settle(()=>$('.v-toast')?.textContent?.includes('Lançamento desfeito.')??false,'desfeito');await saved();
+  const data=await stored('2027-10');
+  assert.equal(data.parcelamentos.at(-1).item,'Mesa');assert.ok(!data.entradas.some((e:any)=>e.item==='Engano'));
+ }finally{(navigator as any).locks=realLocks;}
+});
+
+await test('F6: checklist e ambiente empresarial usam a mesma proteção',async()=>{
+ await open();await nav('Meses');slowVault(15);
+ try{
+  for(const label of ['Eu me paguei primeiro','Aceitei viver 3 degraus','Reinvesti todos'])act(()=>{byText('main button',label)!.click();});
+  await saved();
+  const row=(await allEntries()).find(e=>e.table==='checklist_state')!.row;
+  assert.deepEqual([row.paid_self_first,row.lived_three_steps_below,row.reinvested_dividends],[true,true,true]);
+  await click(byText('.v-context-env button','Empresarial'));await nav('Meses');
+  await click(byText('.v-month-rail button','Outubro'));
+  await click(byText('main button','Adicionar conta'));await saved();
+  const last=()=>[...document.querySelectorAll('main input[placeholder="Nome da conta..."]')].at(-1)!;
+  typeFast(last,'Banco Azul');await saved();
+  const biz=(await allEntries()).find(e=>e.table==='biz_months')!.row.data as any;
+  assert.equal(biz.contas.at(-1).label,'Banco Azul');
+ }finally{(navigator as any).locks=realLocks;}
 });
