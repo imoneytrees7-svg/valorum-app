@@ -9,3 +9,4 @@ import '../components/shell/shell.css';
 import '../components/patrimonio/patrimonio.css';
 import '../components/cards/cards.css';
 import '../auth/acesso.css';
+import './tema-escuro.css';

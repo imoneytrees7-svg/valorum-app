@@ -1,0 +1,100 @@
+/* Tema escuro do painel (escolhido pelo usuário no botão do topo; html[data-theme=dark]).
+   Só vale dentro do painel (.v-app) e das janelas abertas sobre ele (.v-scrim): login e administração não mudam.
+   Paleta da identidade: fundo azul-marinho, superfícies em navy mais claro, destaque dourado e champanhe.
+   O tema claro não é afetado: nenhuma regra aqui vale sem o atributo data-theme=dark. */
+html[data-theme=dark] :is(.v-app,.v-scrim){
+ color-scheme:dark;
+ --v-paper:#0A1628;--v-surface:#11213A;--v-cream:#172A47;--v-sand:#13243F;--v-line:#243756;
+ --v-ink:#EDF1F7;--v-muted:#9DAABE;--v-positive:#4CC38A;--v-negative:#F08A7A;--v-gold-ink:#D6B470;
+ --valorum-paper:#0A1628;--valorum-ink:#EDF1F7;
+ --v-chart-1:#E8D8B2;--v-chart-2:#C9A35A;--v-chart-3:#3E5677;--v-chart-empty:#172A47;
+ color:var(--v-ink);
+}
+html[data-theme=dark] .v-app{background:var(--v-paper)!important}
+html[data-theme=dark] body:has(.v-app){background:#0A1628}
+
+/* Casca: topo, navegação, barra de contexto */
+html[data-theme=dark] .v-app :is(.v-main-nav,.v-icon,.v-bell,.v-card,.v-month-rail,.v-donut>div,.v-command-input,.v-alert-list>button){background:var(--v-surface)}
+html[data-theme=dark] .v-app :is(.v-icon,.v-bell){color:var(--v-ink)}
+html[data-theme=dark] .v-app :is(.v-icon,.v-bell):hover{background:var(--v-cream)}
+html[data-theme=dark] .v-app :is(.v-brand b,.v-eyebrow,.v-context-actions button:hover,.v-notice>svg,.investment-eyebrow){color:var(--v-gold-ink)}
+html[data-theme=dark] .v-brand-mark{box-shadow:inset 0 0 0 1px #C9A35A55}
+html[data-theme=dark] .v-brand em{background:#C9A35A1F;border-color:#C9A35A66;color:var(--v-champagne)}
+html[data-theme=dark] .v-app :is(.v-main-nav button[aria-current=page],.v-nav-indicator,.v-month-rail button[aria-pressed=true]){background:var(--v-gold);color:#0C1A2E}
+html[data-theme=dark] .v-app .v-nav-measured>button[aria-current=page]{color:#0C1A2E}
+html[data-theme=dark] .v-lock{border-color:var(--v-line);color:var(--v-ink)}
+html[data-theme=dark] .v-lock:hover{background:var(--v-cream);color:var(--v-champagne)}
+html[data-theme=dark] .v-app :is(.v-context-env button[aria-pressed=true],.v-segment button[aria-pressed=true]){background:var(--v-cream);color:var(--v-ink);box-shadow:inset 0 0 0 1px #C9A35A55}
+html[data-theme=dark] .v-app :is(.v-warning,.v-notice){background:#C9A35A14;border-color:#C9A35A55}
+
+/* Visão geral */
+html[data-theme=dark] .v-pill{border-color:var(--v-champagne);color:var(--v-champagne)}
+html[data-theme=dark] .v-pill:hover{background:var(--v-cream)}
+html[data-theme=dark] .v-pill.v-primary{background:var(--v-gold);border-color:var(--v-gold);color:#0C1A2E}
+html[data-theme=dark] .v-pill.v-primary:hover{background:#D6B470}
+html[data-theme=dark] .v-wealth{background:#0C1A2E;box-shadow:inset 0 0 0 1px #C9A35A40}
+html[data-theme=dark] .v-legend i{background:var(--v-chart-1)}
+html[data-theme=dark] .v-legend i.gold{background:var(--v-chart-2)}
+html[data-theme=dark] .v-saving-target .v-bar{background:var(--v-line)}
+html[data-theme=dark] .v-movement-icon.positive{border-color:#4CC38A55;background:#4CC38A14}
+html[data-theme=dark] .v-chart line{stroke:var(--v-line)}
+html[data-theme=dark] .v-chart circle{fill:var(--v-champagne)}
+html[data-theme=dark] .v-app :is(svg text[fill="#0C1A2E"],svg circle[fill="#0C1A2E"]){fill:var(--v-ink)}
+html[data-theme=dark] .v-app svg text:is([fill="#5E6675"],[fill="#64748b"]){fill:var(--v-muted)}
+html[data-theme=dark] .v-app svg :is([stroke="#cbd5e1"],[stroke="#f1f5f9"],[stroke="#E6E2D8"]){stroke:var(--v-line)}
+
+/* Janelas */
+html[data-theme=dark] .v-dialog{background:var(--v-paper);border-color:var(--v-line)}
+html[data-theme=dark] .v-dialog>header .v-icon,html[data-theme=dark] .v-dialog details{background:var(--v-surface)}
+html[data-theme=dark] .v-command-results>button:is(:hover,:focus){background:var(--v-cream)}
+html[data-theme=dark] .v-toast{background:#16294A}
+
+/* Campos */
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){background:var(--v-sand);color:var(--v-ink);border-color:var(--v-line)}
+html[data-theme=dark] :is(.v-app,.v-scrim) .v-command-input input{background:transparent!important}
+html[data-theme=dark] :is(.v-app,.v-scrim) ::placeholder{color:#7F8EA5;opacity:1}
+html[data-theme=dark] :is(.v-app,.v-scrim) input[type=checkbox]{accent-color:#C9A35A}
+html[data-theme=dark] :is(.v-app,.v-scrim) .offline-btn{background:var(--v-surface);border-color:var(--v-line);color:var(--v-ink)}
+html[data-theme=dark] :is(.v-app,.v-scrim) .offline-btn:hover{background:var(--v-cream);border-color:#C9A35A88}
+
+/* Páginas internas: classes utilitárias (Tailwind) usadas nas telas de meses, patrimônio, cartões e auditoria */
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.bg-white,.bg-white\/60,.bg-white\/70){background:var(--v-surface)!important;border-color:var(--v-line)}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.bg-slate-50,.bg-slate-50\/60,.bg-slate-100){background:var(--v-cream)}
+html[data-theme=dark] :is(.v-app,.v-scrim) .bg-slate-300{background:#3A4D6B}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.text-slate-900,.text-slate-800){color:var(--v-ink)}
+html[data-theme=dark] :is(.v-app,.v-scrim) .text-slate-700{color:#D5DDE8}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.text-slate-600,.text-slate-500){color:var(--v-muted)}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.text-slate-400,.text-slate-300){color:#8C9BB1}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.border-slate-50,.border-slate-100,.border-slate-200,.border-slate-300,.border-slate-400,.border-slate-700\/20,.divide-slate-50>*){border-color:var(--v-line)}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.bg-emerald-50,.bg-emerald-50\/60,.bg-emerald-100,.bg-emerald-100\/70){background:#4CC38A1A}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.bg-rose-50,.bg-rose-50\/60,.bg-red-50){background:#F08A7A1A}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.bg-amber-50,.bg-amber-100){background:#C9A35A1F}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.bg-blue-50,.bg-orange-50){background:#7EA6DA1A}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.text-emerald-600,.text-emerald-700,.text-emerald-800,.text-emerald-900){color:#5FD39B}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.text-rose-500,.text-rose-600,.text-rose-700,.text-rose-800,.text-red-600){color:#F29A8C}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.text-amber-500,.text-amber-600,.text-amber-700,.text-amber-800,.text-amber-900){color:#E3C27E}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.text-blue-600,.text-blue-700,.text-blue-800,.text-blue-900){color:#9EC0EC}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.text-orange-600,.text-orange-700){color:#F0B27A}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.border-amber-200,.border-amber-300){border-color:#C9A35A59}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.border-emerald-200,.border-emerald-300){border-color:#4CC38A4D}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.border-rose-200,.border-rose-300){border-color:#F08A7A4D}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.border-blue-100,.border-blue-200){border-color:#7EA6DA4D}
+/* Áreas em navy sólido continuam com texto claro */
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.bg-slate-800,.bg-slate-900,.planner-answer,.valorum-metric[class*=bg-emerald]){background:#0C1A2E;box-shadow:inset 0 0 0 1px #C9A35A40}
+html[data-theme=dark] .v-app main :is(.bg-slate-800,.bg-slate-900) :is(.text-slate-800,.text-slate-900){color:#fff}
+html[data-theme=dark] .v-app main table tbody tr:hover{background:var(--v-cream)}
+html[data-theme=dark] .v-app main th{color:var(--v-muted)}
+
+/* Patrimônio, planejador e cartões */
+html[data-theme=dark] .investments{color:var(--v-ink)}
+html[data-theme=dark] .investments :is(input:not([type=checkbox]),select){color:var(--v-ink)}
+html[data-theme=dark] .investments button{background:var(--v-surface)}
+html[data-theme=dark] .investments button:hover:not(:disabled){background:var(--v-cream)}
+html[data-theme=dark] .investments button:is([aria-pressed=true],[type=submit]),html[data-theme=dark] .investments button:is([aria-pressed=true],[type=submit]):hover:not(:disabled){background:var(--v-gold);color:#0C1A2E}
+html[data-theme=dark] :is(.investment-summary,.investment-panel){background:var(--v-surface)}
+html[data-theme=dark] .investment-panel p:not([role=alert]){color:var(--v-muted)}
+html[data-theme=dark] :is(.v-app,.v-scrim) :is(.investments [role=alert],.v-error){background:#F08A7A1A!important;color:#F29A8C!important}
+html[data-theme=dark] .v-budget-block>div:first-child{background:var(--v-surface)!important}
+html[data-theme=dark] .v-budget-block>div:last-child button{color:var(--v-gold-ink)}
+html[data-theme=dark] .v-associate-list button{background:var(--v-surface)}
+html[data-theme=dark] .v-credit-card:not(.gold){border-color:#C9A35A55}

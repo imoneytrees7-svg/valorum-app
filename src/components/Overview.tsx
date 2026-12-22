@@ -66,7 +66,7 @@ function ExpenseDonut({ fixed, variable, label = "Despesas" }: { fixed: number; 
   const total = fixed + variable;
   const f = total > 0 ? (fixed / total) * 100 : 0;
   const v = total > 0 ? (variable / total) * 100 : 0;
-  const background = total ? `conic-gradient(#0C1A2E 0 ${f}%,#C9A35A ${f}% ${f + v}%,#B9C6D7 ${f + v}% 100%)` : "#EFEBE2";
+  const background = total ? `conic-gradient(var(--v-chart-1,#0C1A2E) 0 ${f}%,var(--v-chart-2,#C9A35A) ${f}% ${f + v}%,var(--v-chart-3,#B9C6D7) ${f + v}% 100%)` : "var(--v-chart-empty,#EFEBE2)";
   return (
     <div className="v-donut-wrap">
       <div className="v-donut" role="img" aria-label={`${label}: ${fmtBRL(total)}`} style={{ background }}>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Bell, Check, Copy, Eye, EyeOff, LockKeyhole, Plus, RefreshCw, Search, Settings2, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Bell, Check, Copy, Eye, EyeOff, LockKeyhole, Moon, Plus, RefreshCw, Search, Settings2, ShieldCheck, Sun, X } from "lucide-react";
+import { salvarTema, temaSalvo, type Tema } from "./lib/tema";
 import { projectInstallments } from "./lib/installments";
 import { calendarSlots } from "./lib/calendar";
 import { setMaskedValues } from "./lib/calc";
@@ -171,6 +172,8 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
     if (state.ready && years.length && !years.includes(year)) setYear(years[years.length - 1]);
   }, [state.ready, yearSignature, year]);
 
+  const [tema, setTema] = useState<Tema>(temaSalvo);
+  const toggleTema = () => { const next: Tema = tema === "escuro" ? "claro" : "escuro"; salvarTema(next); setTema(next); };
   const toggleMask = () => { const next = !masked; setMaskedValues(next); setMasked(next); sessionStorage.setItem("valorum-hide-" + user.user_id, String(next)); };
 
   if (!state.ready || !reference) return <AppLoader label={state.error || undefined} error={!!state.error} />;
@@ -244,6 +247,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
           <div className="v-header-tools">
             <button className="v-icon" aria-label="Buscar na Valorum" title="Buscar (Ctrl+K)" onClick={() => { setModal("search"); setQuery(""); }}><Search size={20} /></button>
             <button className="v-bell" aria-label={`Notificações: ${unread} não lidas`} onClick={() => setModal("notifications")}><Bell size={19} />{unread > 0 && <b>{unread}</b>}</button>
+            <button className="v-icon" aria-label={tema === "escuro" ? "Usar tema claro" : "Usar tema escuro"} title={tema === "escuro" ? "Tema claro" : "Tema escuro"} onClick={toggleTema}>{tema === "escuro" ? <Sun size={19} /> : <Moon size={19} />}</button>
             <button className="v-icon" aria-label={masked ? "Mostrar valores" : "Ocultar valores"} onClick={toggleMask}>{masked ? <EyeOff size={19} /> : <Eye size={19} />}</button>
             <button className="v-lock" aria-label="Sair e bloquear" onClick={onLock ?? (() => location.reload())}><LockKeyhole size={16} /><span>Sair e bloquear</span></button>
           </div>
