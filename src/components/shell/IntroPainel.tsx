@@ -47,16 +47,15 @@ export default function IntroPainel({ onFim }: { onFim: () => void }) {
   return (
     // Pula no click (fim do toque), não no pointerdown: assim o toque não "vaza" para o botão de baixo.
     <div className="v-intro" aria-hidden="true" onClick={() => fim.current()}>
-      <div className="v-intro-grid" />
+      <div className="v-intro-glow" />
+      <div className="v-intro-streak" />
       <div className="v-intro-lockup">
         <span className="v-intro-mark">
           <img src="/brand/symbol.svg" alt="" width="1344" height="888" />
           <span className="v-intro-shine" />
         </span>
         <strong>VALORUM</strong>
-        <small>GESTÃO FINANCEIRA E PATRIMONIAL</small>
-        <span className="v-intro-bar"><i /></span>
-        <p>Abrindo seu painel…</p>
+        <small>CONTROLE FINANCEIRO</small>
       </div>
     </div>
   );

@@ -34,7 +34,7 @@ test('marca a sessão, é decorativa, pula com tecla e com toque, e limpa a clas
  assert.equal(sessionStorage.getItem(INTRO_CHAVE),'1');
  const el=box.querySelector('.v-intro')!;
  assert.equal(el.getAttribute('aria-hidden'),'true');
- assert.match(el.textContent||'',/Abrindo seu painel/);
+ assert.equal(el.textContent,'VALORUMCONTROLE FINANCEIRO','só a marca e "Controle financeiro"');
  assert.doesNotMatch(el.textContent||'',/sincroniz/i,'não pode dizer que sincroniza');
  assert.ok(document.documentElement.classList.contains('v-intro-on'));
  await act(async()=>{window.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Escape'}));});
