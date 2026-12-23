@@ -6,7 +6,6 @@ import './fontes.css';
 import './base.css';
 import './conteudo.css';
 import '../components/shell/shell.css';
-import '../components/shell/intro.css';
 import '../components/patrimonio/patrimonio.css';
 import '../components/cards/cards.css';
 import '../auth/acesso.css';

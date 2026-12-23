@@ -26,7 +26,6 @@ import { cardsForMonth, isActiveCard, validateCards } from "./lib/cards";
 import Dialog from "./components/shell/Dialog";
 import MainNav from "./components/shell/MainNav";
 import AppLoader from "./components/shell/AppLoader";
-import IntroPainel, { ambienteDoNavegador, deveMostrarIntro } from "./components/shell/IntroPainel";
 import { useOffline } from "./offline/useOffline";
 import OfflinePanel from "./offline/OfflinePanel";
 import { account } from "./auth/vault";
@@ -174,7 +173,6 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   }, [state.ready, yearSignature, year]);
 
   const [tema, setTema] = useState<Tema>(temaSalvo);
-  const [intro, setIntro] = useState(() => deveMostrarIntro(ambienteDoNavegador()));
   const toggleTema = () => { const next: Tema = tema === "escuro" ? "claro" : "escuro"; salvarTema(next); setTema(next); };
   const toggleMask = () => { const next = !masked; setMaskedValues(next); setMasked(next); sessionStorage.setItem("valorum-hide-" + user.user_id, String(next)); };
 
@@ -236,7 +234,6 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
 
   return (
     <div className={`valorum-app v-app ${masked ? "v-private" : ""}`}>
-      {intro && <IntroPainel onFim={() => setIntro(false)} />}
       <div className="v-sheet">
         <header className="v-header">
           <button className="v-brand" onClick={() => open("overview")} aria-label="Valorum — Visão geral">
