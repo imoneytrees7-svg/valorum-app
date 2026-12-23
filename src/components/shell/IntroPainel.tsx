@@ -45,7 +45,8 @@ export default function IntroPainel({ onFim }: { onFim: () => void }) {
   }, []);
 
   return (
-    <div className="v-intro" aria-hidden="true" onPointerDown={() => fim.current()}>
+    // Pula no click (fim do toque), não no pointerdown: assim o toque não "vaza" para o botão de baixo.
+    <div className="v-intro" aria-hidden="true" onClick={() => fim.current()}>
       <div className="v-intro-grid" />
       <div className="v-intro-lockup">
         <span className="v-intro-mark">

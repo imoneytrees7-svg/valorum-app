@@ -40,6 +40,8 @@ test('marca a sessão, é decorativa, pula com tecla e com toque, e limpa a clas
  await act(async()=>{window.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Escape'}));});
  assert.equal(fim,1);
  await act(async()=>{el.dispatchEvent(new dom.window.Event('pointerdown',{bubbles:true}));});
+ assert.equal(fim,1,'pointerdown sozinho não pula');
+ await act(async()=>{el.dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));});
  assert.equal(fim,2);
  await act(async()=>root.unmount());
  assert.ok(!document.documentElement.classList.contains('v-intro-on'),'pulou antes do fim: classe sai na hora');
