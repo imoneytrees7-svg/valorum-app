@@ -1,4 +1,6 @@
 import MobileTable from '../mobile/MobileTable';
+import AnaliseAnual from "./AnaliseAnual";
+import type { Relatorio } from "../lib/analiseAnual";
 import { Plus, Trash2, Building2, CheckCircle2 } from "lucide-react";
 import type { BizMonthData, BizKpis, BizAccount, BizReceberItem, BizPagarItem } from "../lib/bizTypes";
 import { uid } from "../lib/types";
@@ -24,6 +26,7 @@ interface Props {
   onKpisChange: (kpis: BizKpis) => void;
   saving: boolean;
   lastSavedAt: string | null;
+  analiseAno?: () => Relatorio;
 }
 
 export default function BizMonthView({
@@ -34,6 +37,7 @@ export default function BizMonthView({
   onKpisChange,
   saving,
   lastSavedAt,
+  analiseAno,
 }: Props) {
   const summary = computeBizSummary(data, kpis);
   const simples = computeBizSimples(data);
@@ -90,6 +94,8 @@ export default function BizMonthView({
           )}
         </div>
       </div>
+
+      {analiseAno && <AnaliseAnual relatorio={analiseAno} />}
 
       {!avancado && <BizSimpleCards s={simples} />}
 

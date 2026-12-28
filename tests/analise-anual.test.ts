@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { analisarAnoPessoal, analisarAnoEmpresarial } from '../src/lib/analiseAnual';
+import { emptyMonthData, type LineItem, type MonthRecord } from '../src/lib/types';
+import { emptyBizMonthData, emptyBizKpis, type BizMonthRecord } from '../src/lib/bizTypes';
+
+const item = (nome: string, real: number, previsto = 0): LineItem => ({ id: nome + real, item: nome, previsto, real });
+const chaves = ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-10', '2027-11', '2027-12'];
+
+function mes(i: number, d: Partial<ReturnType<typeof emptyMonthData>>): MonthRecord {
+  return { id: 'm' + i, month_key: chaves[i], label: 'Mês ' + (i + 1), year: 2027, active: true, data: { ...emptyMonthData(), ...d } };
+}
+
+test('pessoal: sem dados, diz que não há o que analisar', () => {
+  const r = analisarAnoPessoal([mes(0, {}), mes(1, {})], 2027);
+  assert.equal(r.nivel.estado, 'sem-dados');
+  assert.equal(r.mesesComDados, 0);
+  assert.equal(r.gargalos.length, 0);
+});
+
+test('pessoal: nível sobe quando sobra dinheiro, e meses fora de ordem são ordenados', () => {
+  const meses = [5, 0, 3].map((i) => mes(i, { entradas: [item('Salário', 5000)], saidasFixos: [item('Aluguel', 2000)], saidasVariaveis: [item('Mercado', 1000)] }));
+  const r = analisarAnoPessoal(meses, 2027);
+  assert.equal(r.mesesComDados, 3);
+  assert.equal(r.nivel.estado, 'subiu');
+  assert.match(r.nivel.texto, /Entraram R\$\s15\.000,00/);
+  assert.ok(r.acertos.some((a) => /Sobrou dinheiro em 3 de 3 meses/.test(a.texto)));
+});
+
+test('pessoal: juros, multas e gasto acima do previsto viram gargalos com valor', () => {
+  const r = analisarAnoPessoal([
+    mes(0, { entradas: [item('Salário', 4000)], saidasVariaveis: [item('Juros do cartão', 300), item('Lazer', 900, 500)] }),
+    mes(1, { entradas: [item('Salário', 4000)], saidasFixos: [item('Multa de trânsito', 200)] }),
+  ], 2027);
+  const buracos = r.pilares.find((p) => p.chave === 'buracos')!;
+  assert.notEqual(buracos.status, 'bom');
+  const vaz = r.gargalos.find((g) => /juros, multas e tarifas/.test(g.texto))!;
+  assert.equal(vaz.impacto, 500);
+  const estouro = r.gargalos.find((g) => /acima do previsto/.test(g.texto))!;
+  assert.equal(estouro.impacto, 400);
+  assert.ok(r.plano.buracos.some((t) => /Juros do cartão/.test(t)));
+});
+
+test('pessoal: meses no vermelho e custo fixo subindo aparecem como gargalos dos ralos', () => {
+  const r = analisarAnoPessoal([
+    mes(0, { entradas: [item('Salário', 3000)], saidasFixos: [item('Aluguel', 1000)] }),
+    mes(1, { entradas: [item('Salário', 3000)], saidasFixos: [item('Aluguel', 1500)], saidasVariaveis: [item('Viagem', 2500)] }),
+  ], 2027);
+  assert.ok(r.gargalos.some((g) => g.pilar === 'ralos' && /fechou no vermelho/.test(g.texto) && g.impacto === 1000));
+  assert.ok(r.gargalos.some((g) => /custo fixo subiu 50%/.test(g.texto)));
+});
+
+test('pessoal: renda de uma fonte só e sem investimentos', () => {
+  const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)], saidasFixos: [item('Aluguel', 1000)] })], 2027);
+  assert.equal(r.pilares.find((p) => p.chave === 'automaticas')!.status, 'sem-dados');
+  assert.ok(r.gargalos.some((g) => /Dependência de uma torneira/.test(g.texto)));
+  assert.ok(r.gargalos.some((g) => /Nenhuma torneira automática/.test(g.texto)));
+});
+
+test('pessoal: aportes registrados contam para a taxa de aporte', () => {
+  const movs = [{ id: 'd', date: '2027-01-05', kind: 'deposit', amount: 2000, fees: 10 }];
+  const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)], ...({ investmentMovements: movs } as object) })], 2027);
+  const auto = r.pilares.find((p) => p.chave === 'automaticas')!;
+  assert.equal(auto.status, 'bom');
+  assert.ok(r.gargalos.some((g) => /taxas nas movimentações/.test(g.texto) && g.impacto === 10));
+});
+
+test('pessoal: o texto não recomenda investimentos específicos', () => {
+  const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)] })], 2027);
+  const tudo = JSON.stringify(r).toLowerCase();
+  for (const termo of ['tesouro', 'cdb', 'ações', 'fii', 'renda fixa', 'compre', 'invista em']) assert.ok(!tudo.includes(termo), termo);
+});
+
+function biz(i: number, d: Partial<ReturnType<typeof emptyBizMonthData>>): BizMonthRecord {
+  return { id: 'b' + i, month_key: chaves[i], label: 'Mês ' + (i + 1), year: 2027, data: { ...emptyBizMonthData(), ...d }, kpis: emptyBizKpis() };
+}
+
+test('empresarial: caixa caindo e reserva curta viram gargalos; investimentos ficam sem dados', () => {
+  const r = analisarAnoEmpresarial([
+    biz(0, { contas: [{ id: 'c', label: 'PJ', saldo: 20000 }], custosFixos: 5000 }),
+    biz(1, { contas: [{ id: 'c', label: 'PJ', saldo: 8000 }], custosFixos: 5000, pagar: [{ id: 'p', descricao: 'Juros de atraso', valor: 150, prazo: 7, pago: true }] }),
+  ], 2027);
+  assert.equal(r.nivel.estado, 'baixou');
+  assert.ok(r.gargalos.some((g) => /caiu R\$\s12\.000,00/.test(g.texto)));
+  assert.ok(r.gargalos.some((g) => /reserva de caixa cobre só 1,6 meses/.test(g.texto)));
+  assert.ok(r.gargalos.some((g) => /150,00 em juros/.test(g.texto)));
+  assert.ok(r.pilares.find((p) => p.chave === 'automaticas')!.indicadores.some((i) => i.valor === 'não registrados nesta aba'));
+});
+
+test('empresarial: produto vendido abaixo do custo aparece nos buracos', () => {
+  const r = analisarAnoEmpresarial([biz(0, { contas: [{ id: 'c', label: 'PJ', saldo: 1000 }], produtos: [{ id: 'a', nome: 'Kit A', receitaBruta: 1000, custoDireto: 1300 }, { id: 'b', nome: 'Kit B', receitaBruta: 4000, custoDireto: 1000 }] })], 2027);
+  assert.ok(r.gargalos.some((g) => /Kit A/.test(g.texto) && g.impacto === 300));
+});

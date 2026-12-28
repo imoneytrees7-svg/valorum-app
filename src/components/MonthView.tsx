@@ -8,6 +8,8 @@ import Checklist from "./Checklist";
 import { InvestmentSummary } from "./patrimonio/Patrimonio";
 import MonthPieChart from "./MonthPieChart";
 import type { CreditCard } from "../lib/cards";
+import AnaliseAnual from "./AnaliseAnual";
+import type { Relatorio } from "../lib/analiseAnual";
 
 interface Props {
   onOpenForecast: () => void;
@@ -22,6 +24,7 @@ interface Props {
   saving: boolean;
   lastSavedAt: string | null;
   cards?: CreditCard[];
+  analiseAno?: () => Relatorio;
 }
 
 export default function MonthView({
@@ -37,6 +40,7 @@ export default function MonthView({
   saving,
   lastSavedAt,
   cards = [],
+  analiseAno,
 }: Props) {
   const summary = computeSummary(data);
 
@@ -59,6 +63,8 @@ export default function MonthView({
           )}
         </div>
       </div>
+
+      {analiseAno && <AnaliseAnual relatorio={analiseAno} />}
 
       <SummaryCards summary={summary} monthLabel={monthLabel} />
 

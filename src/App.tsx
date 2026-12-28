@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Bell, Check, Copy, Eye, EyeOff, LockKeyhole, Moon, Plus, RefreshCw, Search, Settings2, ShieldCheck, Sun, X } from "lucide-react";
 import { salvarTema, temaSalvo, type Tema } from "./lib/tema";
 import { projectInstallments } from "./lib/installments";
-import { calendarSlots } from "./lib/calendar";
+import { calendarSlots, calendarMonth } from "./lib/calendar";
 import { setMaskedValues } from "./lib/calc";
 import {
   BUSINESS_SECTIONS, PERSONAL_SECTIONS, addQuickEntry, buildNotifications, defaultEntryDate, greeting, hashForView, monthForDate,
@@ -29,6 +29,7 @@ import AppLoader from "./components/shell/AppLoader";
 import { useOffline } from "./offline/useOffline";
 import OfflinePanel from "./offline/OfflinePanel";
 import { account } from "./auth/vault";
+import { analisarAnoPessoal, analisarAnoEmpresarial } from "./lib/analiseAnual";
 
 type Env = "pessoal" | "empresarial";
 type Modal = null | "actions" | "data" | "search" | "notifications";
@@ -308,6 +309,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
                 saving={saving}
                 lastSavedAt={lastSavedAt}
                 cards={cards}
+                analiseAno={calendarMonth(activeMonth.month_key)?.month === 12 ? () => analisarAnoPessoal(months, year) : undefined}
               />
             ) : null
           ) : section === "months" && activeBizMonth ? (
@@ -319,6 +321,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
               onKpisChange={(k) => handleBizKpisChange(activeBizMonth.month_key, k)}
               saving={saving}
               lastSavedAt={lastSavedAt}
+              analiseAno={calendarMonth(activeBizMonth.month_key)?.month === 12 ? () => analisarAnoEmpresarial(bizMonths, year) : undefined}
             />
           ) : (
             <div>
