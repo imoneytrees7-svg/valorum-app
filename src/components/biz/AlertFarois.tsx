@@ -1,4 +1,4 @@
-import { CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
+import { CheckCircle2, AlertTriangle, XCircle, MinusCircle } from "lucide-react";
 import type { BizKpis, BizSummary } from "../../lib/bizTypes";
 import { farolStatus, farolDespesa, fmtBRL, fmtNum } from "../../lib/bizCalc";
 
@@ -11,6 +11,7 @@ const farolConfig = {
   green: { Icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-200", label: "Saudável" },
   yellow: { Icon: AlertTriangle, color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", label: "Atenção" },
   red: { Icon: XCircle, color: "text-rose-600", bg: "bg-rose-50", border: "border-rose-200", label: "Crítico" },
+  gray: { Icon: MinusCircle, color: "text-slate-500", bg: "bg-slate-50", border: "border-slate-200", label: "Sem dados" },
 };
 
 function Farol({
@@ -19,7 +20,7 @@ function Farol({
   detail,
 }: {
   label: string;
-  status: "green" | "yellow" | "red";
+  status: "green" | "yellow" | "red" | "gray";
   detail: string;
 }) {
   const c = farolConfig[status];
@@ -43,7 +44,7 @@ export default function AlertFarois({ kpis, summary }: Props) {
   const totalDespesas = summary.pagarTotal;
   const farolDesp = farolDespesa(totalDespesas, kpis.limiteDespesa);
   const farolSobrevida =
-    summary.reserva === "saudavel" ? "green" : summary.reserva === "atencao" ? "yellow" : "red";
+    summary.reserva === null ? "gray" : summary.reserva === "saudavel" ? "green" : summary.reserva === "atencao" ? "yellow" : "red";
   const farolLtvCac =
     summary.ltvCacRatio >= 3 ? "green" : summary.ltvCacRatio >= 1.5 ? "yellow" : "red";
   const farolCiclo =
@@ -67,7 +68,7 @@ export default function AlertFarois({ kpis, summary }: Props) {
         />
         <Farol
           label="Reserva para custos fixos"
-          status={farolSobrevida as "green" | "yellow" | "red"}
+          status={farolSobrevida}
           detail={summary.reserva ? `${fmtNum(summary.mesesSobrevida, 1)} meses · Meta 4+ meses` : "Informe o custo fixo mensal"}
         />
         <Farol

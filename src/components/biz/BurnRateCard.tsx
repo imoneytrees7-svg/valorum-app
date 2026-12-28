@@ -31,8 +31,8 @@ export default function BurnRateCard({ summary }: Props) {
         <div className={`rounded-lg p-3 border ${semCusto ? "bg-slate-50 border-slate-200" : risco ? "bg-rose-50 border-rose-200" : atencao ? "bg-amber-50 border-amber-200" : "bg-emerald-50 border-emerald-200"}`}>
           <span className="text-[9px] uppercase tracking-wide text-slate-500 font-semibold">Reserva (meses)</span>
           <div className="flex items-center gap-1.5 mt-1">
-            <HeartPulse className={`h-4 w-4 ${risco ? "text-rose-600" : atencao ? "text-amber-600" : "text-emerald-700"}`} />
-            <span className={`text-lg font-bold tabular-nums ${risco ? "text-rose-700" : atencao ? "text-amber-700" : "text-emerald-800"}`}>
+            <HeartPulse className={`h-4 w-4 ${semCusto ? "text-slate-400" : risco ? "text-rose-600" : atencao ? "text-amber-600" : "text-emerald-700"}`} />
+            <span className={`text-lg font-bold tabular-nums ${semCusto ? "text-slate-500" : risco ? "text-rose-700" : atencao ? "text-amber-700" : "text-emerald-800"}`}>
               {semCusto ? "—" : fmtNum(summary.mesesSobrevida, 1)}
             </span>
           </div>

@@ -86,7 +86,7 @@ export default function ScenarioSimulator({ kpis, summary }: Props) {
         </span>
 
         <p className="text-[9px] text-slate-500 mt-1">
-          Hoje: {fmtBRL(result.resultadoAtual)} · Simulado: {fmtBRL(result.resultadoSimulado)}. Usa o LTV, então é o resultado ao longo da vida dos clientes, não dos próximos 60 dias.
+          Resultado ao longo da vida dos clientes (LTV), hoje: {fmtBRL(result.resultadoAtual)} · Simulado: {fmtBRL(result.resultadoSimulado)}. É diferente da tabela de anúncios, que usa o ROAS informado e olha só a venda imediata.
         </p>
         <div className="grid grid-cols-2 gap-2 mt-3">
           <div className="rounded bg-white/70 px-2 py-1.5">
@@ -94,7 +94,7 @@ export default function ScenarioSimulator({ kpis, summary }: Props) {
             <span className="text-[11px] font-bold tabular-nums text-slate-800">{fmtBRL(result.novoCac)}</span>
           </div>
           <div className="rounded bg-white/70 px-2 py-1.5">
-            <span className="text-[8px] uppercase text-slate-500 font-semibold block">Novo ROAS</span>
+            <span className="text-[8px] uppercase text-slate-500 font-semibold block">Retorno na vida (LTV ÷ CAC)</span>
             <span className="text-[11px] font-bold tabular-nums text-slate-800">{fmtNum(result.novoRoas, 1)}x</span>
           </div>
           <div className="rounded bg-white/70 px-2 py-1.5">
