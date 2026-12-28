@@ -5,7 +5,7 @@ import { Plus, Trash2, Building2, CheckCircle2 } from "lucide-react";
 import type { BizMonthData, BizKpis, BizAccount, BizReceberItem, BizPagarItem } from "../lib/bizTypes";
 import { uid } from "../lib/types";
 import { computeBizSummary, computeBizSimples, fmtBRL } from "../lib/bizCalc";
-import { useBizModo } from "../lib/bizModo";
+import { useBizModo, useBizAnuncios } from "../lib/bizModo";
 import BizModoToggle from "./biz/BizModoToggle";
 import BizSimpleCards from "./biz/BizSimpleCards";
 import BizSummaryCards from "./biz/BizSummaryCards";
@@ -43,6 +43,7 @@ export default function BizMonthView({
   const simples = computeBizSimples(data);
   const [modo] = useBizModo();
   const avancado = modo === "avancado";
+  const [anuncios, setAnuncios] = useBizAnuncios();
 
   const updateConta = (id: string, patch: Partial<BizAccount>) =>
     onDataChange({ ...data, contas: data.contas.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
@@ -302,8 +303,39 @@ export default function BizMonthView({
       </>}
 
       {!avancado && (
+        <div className="bg-white rounded-lg border border-slate-700/20 p-4 shadow-xs">
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+            <input type="checkbox" checked={anuncios} onChange={(e) => setAnuncios(e.target.checked)} className="h-4 w-4 accent-slate-800" />
+            Minha empresa roda anúncios pagos
+          </label>
+          <p className="text-[11px] text-slate-500 mt-1">Marque para ver o resultado dos anúncios (CAC, LTV e ROAS) também no modo simples.</p>
+          {anuncios && (
+            <div className="mt-4 space-y-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {([
+                  { key: "verbaAnuncios", label: "Verba de anúncios (R$)", step: "0.01" },
+                  { key: "cac", label: "CAC (R$)", step: "0.01" },
+                  { key: "ltv", label: "LTV (R$)", step: "0.01" },
+                  { key: "roas", label: "ROAS (x)", step: "0.1" },
+                ] as const).map((f) => (
+                  <div key={f.key}>
+                    <label htmlFor={"anuncio-" + f.key} className="text-[9px] uppercase tracking-wide text-slate-500 font-semibold block mb-1">{f.label}</label>
+                    <input id={"anuncio-" + f.key} type="number" step={f.step} value={kpis[f.key] || ""} onChange={(e) => updateKpi({ [f.key]: parseFloat(e.target.value) || 0 })} className="w-full bg-white text-right text-slate-700 text-xs border border-slate-200 rounded px-2 py-1.5 focus:outline-none focus:border-slate-400 tabular-nums" />
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <CacLtvChart kpis={kpis} summary={summary} />
+                <RoasDreTable kpis={kpis} summary={summary} />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!avancado && (
         <p className="text-[11px] text-slate-500">
-          No modo avançado ficam a margem por produto, as metas, os indicadores de aquisição (CAC, LTV, ROAS) e o simulador de cenários.
+          No modo avançado ficam a margem por produto, as metas, o ciclo de caixa, os alertas e o simulador de cenários.
         </p>
       )}
     </div>

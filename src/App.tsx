@@ -30,9 +30,13 @@ import { useOffline } from "./offline/useOffline";
 import OfflinePanel from "./offline/OfflinePanel";
 import { account } from "./auth/vault";
 import { analisarAnoPessoal, analisarAnoEmpresarial } from "./lib/analiseAnual";
+import { ambienteLiberado, LINK_PLANOS_EMPRESARIAL, type Subscription } from "./lib/entitlements";
+import { comExemplo, contaSemLancamentos } from "./lib/exemplo";
+import { csvDoMes, csvDoMesEmpresa } from "./lib/exportar";
+import MesFerramentas from "./components/MesFerramentas";
 
 type Env = "pessoal" | "empresarial";
-type Modal = null | "actions" | "data" | "search" | "notifications";
+type Modal = null | "actions" | "data" | "search" | "notifications" | "plano-empresarial";
 type Props = { username?: string; onLock?: () => void; onSecurity?: () => void; onAdmin?: () => void };
 
 // Todas as seções da produção já existem nesta base: Patrimônio (T-0015) e Cartões (T-0016).
@@ -45,7 +49,13 @@ const available = (_view: string) => true;
 export default function App({ username, onLock, onSecurity, onAdmin }: Props = {}) {
   const state = useOffline();
   const user = account();
-  const [env, setEnv] = useState<Env>("pessoal");
+  const [envEscolhido, setEnv] = useState<Env>("pessoal");
+  // T-0058 (D-028): regra de acesso por plano. Desligada (COBRANCA_LIGADA = false): todos veem os dois ambientes.
+  // A assinatura ainda não tem origem; quando a cobrança for ligada, virá da tabela de assinaturas.
+  const assinatura: Subscription | null = null;
+  const podeEmpresarial = ambienteLiberado(assinatura, "business");
+  // Sem o plano Empresarial, nada da aba Empresarial é desenhado, mesmo que ela tenha sido escolhida antes.
+  const env: Env = envEscolhido === "empresarial" && !podeEmpresarial ? "pessoal" : envEscolhido;
   const [view, setView] = useState("overview");
   const [bizView, setBizView] = useState("biz_dashboard");
   const [year, setYear] = useState(() => new Date().getFullYear());
@@ -65,13 +75,20 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   const [read, setRead] = useState<string[]>([]);
   // Mês aberto no Patrimônio (a produção abre no mês de referência ou no mês de onde veio).
   const [investMonth, setInvestMonth] = useState<string>();
+  // T-0059 (D-028): dados de exemplo só na tela; enquanto ligado, nada é gravado nem sincronizado.
+  const [exemplo, setExemplo] = useState(false);
+  const chaveBoasVindas = "valorum-boas-vindas-" + user.user_id;
+  const [boasVindasFechada, setBoasVindasFechada] = useState(() => { try { return localStorage.getItem(chaveBoasVindas) === "ok"; } catch { return false; } });
+  const fecharBoasVindas = () => { try { localStorage.setItem(chaveBoasVindas, "ok"); } catch { /* vale nesta visita */ } setBoasVindasFechada(true); setExemplo(false); };
 
   const slots = calendarSlots(state.entries.map((e) => e.row.month_key));
   const find = (table: string, key: string) => state.entries.find((e) => e.table === table && e.row.month_key === key)?.row;
-  const allMonths: MonthRecord[] = projectInstallments(slots.map((meta) => {
+  const mesesReais: MonthRecord[] = projectInstallments(slots.map((meta) => {
     const row = find("months", meta.key);
     return { id: String(row?.id ?? meta.key), month_key: meta.key, label: meta.label, year: meta.year, active: meta.active, data: { ...defaultDataForMonth(meta.key, meta.active), ...((row?.data as MonthData) ?? {}) } };
   }));
+  const contaZerada = contaSemLancamentos(mesesReais);
+  const allMonths: MonthRecord[] = exemplo ? comExemplo(mesesReais) : mesesReais;
   const allMonthsRef = useRef(allMonths);
   allMonthsRef.current = allMonths;
   const years = [...new Set(allMonths.map((m) => m.year))];
@@ -92,6 +109,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   // Grava um mês pessoal recusando conflito pendente e falha de gravação (mensagens da produção).
   // draft: edição direta na tela (cada tecla) aparece antes de gravar; os formulários passam false e esperam a gravação.
   const saveMonth = async (key: string, data: MonthData, draft = true) => {
+    if (exemplo) throw Error("Você está vendo dados de exemplo: nada é salvo. Saia do exemplo para registrar os seus.");
     const month = allMonths.find((m) => m.month_key === key);
     if (!month) throw Error("Crie o calendário deste mês antes de salvar.");
     if (data.creditCards !== undefined) validateCards(data.creditCards);
@@ -100,7 +118,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
     if (!(await state.save("months", { month_key: key, label: month.label, year: month.year, active: month.active, data }, draft))) throw Error("A alteração não foi salva. Confira o painel de dados.");
   };
   const handleDataChange = (key: string, data: MonthData) => { saveMonth(key, data).catch((e: Error) => state.setError(e.message)); };
-  const handleChecklistChange = (key: string, c: ChecklistState) => { void state.save("checklist_state", { month_key: key, paid_self_first: c.paid_self_first, lived_three_steps_below: c.lived_three_steps_below, reinvested_dividends: c.reinvested_dividends }); };
+  const handleChecklistChange = (key: string, c: ChecklistState) => { if (exemplo) { setToast("Você está vendo dados de exemplo: nada é salvo. Saia do exemplo para registrar os seus."); return; } void state.save("checklist_state", { month_key: key, paid_self_first: c.paid_self_first, lived_three_steps_below: c.lived_three_steps_below, reinvested_dividends: c.reinvested_dividends }); };
   const handleBizDataChange = (key: string, data: BizMonthData) => { const m = allBizMonths.find((x) => x.month_key === key)!; void state.save("biz_months", { month_key: key, label: m.label, year: m.year, data }); };
   const handleBizKpisChange = (key: string, kpis: BizKpis) => { void state.save("biz_kpis", { month_key: key, kpis }); };
 
@@ -259,7 +277,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
             <label>Mês de referência<select aria-label="Mês de referência" value={reference.month_key} onChange={(e) => { setSelected(e.target.value); if (section === "months") openMonth(e.target.value); }}>{months.map((m) => <option key={m.month_key} value={m.month_key}>{m.label}</option>)}</select></label>
             <div className="v-context-env">
               <button aria-pressed={env === "pessoal"} onClick={() => setEnv("pessoal")}>Pessoal</button>
-              <button aria-pressed={env === "empresarial"} onClick={() => setEnv("empresarial")}>Empresarial</button>
+              <button aria-pressed={env === "empresarial"} aria-label={podeEmpresarial ? undefined : "Empresarial, disponível no plano Empresarial"} onClick={() => (podeEmpresarial ? setEnv("empresarial") : setModal("plano-empresarial"))}>{!podeEmpresarial && <LockKeyhole size={13} aria-hidden="true" />}Empresarial</button>
             </div>
           </div>
           <div className="v-context-actions">
@@ -269,6 +287,32 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
             {onAdmin && <button onClick={onAdmin}>Convites e cadastros</button>}
           </div>
         </div>
+        {env === "pessoal" && (exemplo || (contaZerada && !boasVindasFechada)) && (
+          <div className="v-onboarding" role="region" aria-label={exemplo ? "Dados de exemplo" : "Primeiros passos"}>
+            {exemplo ? (
+              <>
+                <p><b>Você está vendo dados de exemplo.</b> Os valores são fictícios e nada é salvo. Seus dados continuam como estavam.</p>
+                <div><button className="v-pill" onClick={() => setExemplo(false)}>Sair do exemplo</button></div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <b>Comece em 3 passos</b>
+                  <ol>
+                    <li>Abra o mês e registre o que você recebe.</li>
+                    <li>Lance os custos fixos, como aluguel e contas.</li>
+                    <li>Cadastre seus cartões e as compras parceladas.</li>
+                  </ol>
+                </div>
+                <div>
+                  <button className="v-pill" onClick={() => open("months")}>Abrir o mês <ArrowRight size={16} /></button>
+                  <button className="v-pill" onClick={() => setExemplo(true)}>Explorar com dados de exemplo</button>
+                  <button className="v-link" onClick={fecharBoasVindas}>Dispensar</button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
         {warnings.length > 0 && (
           <div role="alert" className="v-warning">
             <span>{warnings.join(" ")}</span>
@@ -296,6 +340,14 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
             ) : view === "dashboard" ? (
               <DashboardAnual months={months} onOpenInvestments={() => open("investments")} />
             ) : activeMonth ? (
+              <>
+              <MesFerramentas
+                titulo={`${activeMonth.label} de ${year}`}
+                arquivo={`${activeMonth.label} de ${year}`}
+                csv={() => csvDoMes(`${activeMonth.label} de ${year}`, activeMonth.data)}
+                importar={{ monthKey: activeMonth.month_key, data: activeMonth.data, onAplicar: (d) => saveMonth(activeMonth.month_key, d, false) }}
+                bloqueado={exemplo ? "Saia dos dados de exemplo para importar" : undefined}
+              />
               <MonthView
                 monthLabel={`${activeMonth.label} de ${year}`}
                 onOpenForecast={() => open("audit")}
@@ -311,8 +363,15 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
                 cards={cards}
                 analiseAno={calendarMonth(activeMonth.month_key)?.month === 12 ? () => analisarAnoPessoal(months, year) : undefined}
               />
+              </>
             ) : null
           ) : section === "months" && activeBizMonth ? (
+            <>
+            <MesFerramentas
+              titulo={`${activeBizMonth.label} de ${year}`}
+              arquivo={`${activeBizMonth.label} de ${year} empresa`}
+              csv={() => csvDoMesEmpresa(`${activeBizMonth.label} de ${year}`, activeBizMonth.data)}
+            />
             <BizMonthView
               monthLabel={`${activeBizMonth.label} de ${year}`}
               data={activeBizMonth.data}
@@ -323,6 +382,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
               lastSavedAt={lastSavedAt}
               analiseAno={calendarMonth(activeBizMonth.month_key)?.month === 12 ? () => analisarAnoEmpresarial(bizMonths, year) : undefined}
             />
+            </>
           ) : (
             <div>
               <div className="v-page-title">
@@ -345,6 +405,16 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
           </button>
         </footer>
       </div>
+      {modal === "plano-empresarial" && (
+        <Dialog title="Ambiente Empresarial" onClose={() => setModal(null)}>
+          <p>O ambiente Empresarial faz parte do plano Empresarial, que inclui também o ambiente Pessoal.</p>
+          <p>Seu plano atual dá acesso só ao ambiente Pessoal.</p>
+          <div className="v-command-results">
+            <a href={LINK_PLANOS_EMPRESARIAL}>Ver os planos <ArrowRight size={17} /></a>
+            <button onClick={() => setModal(null)}>Continuar no Pessoal <X size={17} /></button>
+          </div>
+        </Dialog>
+      )}
       {modal === "actions" && (
         <Dialog title="Mais ações" onClose={() => setModal(null)}>
           <div className="v-command-results">
