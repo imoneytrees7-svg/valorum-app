@@ -29,3 +29,13 @@ test('modo simples: dados antigos sem "recebido" contam como a receber', () => {
   const antigo = { id: 'r', descricao: '', valor: 700, prazo: 30 } as unknown as { id: string; descricao: string; valor: number; prazo: 30; recebido: boolean };
   assert.equal(computeBizSimples({ ...base(), receber: [antigo] }).receberAberto, 700);
 });
+
+test('modo avançado: o que já foi recebido sai dos valores a receber', async () => {
+  const { computeBizSummary } = await import('../src/lib/bizCalc');
+  const { emptyBizKpis } = await import('../src/lib/bizTypes');
+  const s = computeBizSummary({ ...base(), receber: [{ id: 'a', descricao: '', valor: 4200, prazo: 7, recebido: true }, { id: 'b', descricao: '', valor: 2800, prazo: 15, recebido: false }] }, emptyBizKpis());
+  assert.equal(s.receber7, 0);
+  assert.equal(s.receber15, 2800);
+  assert.equal(s.receberTotal, 2800);
+  assert.equal(s.inadimplenciaValor, 0);
+});

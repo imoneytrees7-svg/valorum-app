@@ -172,7 +172,7 @@ function BizAnualSimples({ months }: Props) {
         <BizStatCard label={ultimo ? `Disponível em ${ultimo.label}` : "Dinheiro disponível"} value={fmtBRL(ultimo?.s.caixa ?? 0)} icon={<Wallet className="h-4 w-4 text-slate-100" />} accent="bg-slate-800" />
         <BizStatCard label={ultimo ? `A receber em ${ultimo.label}` : "A receber"} value={fmtBRL(ultimo?.s.receberAberto ?? 0)} icon={<TrendingUp className="h-4 w-4 text-emerald-100" />} accent="bg-emerald-700" />
         <BizStatCard label={ultimo ? `A pagar em ${ultimo.label}` : "A pagar"} value={fmtBRL(ultimo?.s.pagarAberto ?? 0)} icon={<TrendingDown className="h-4 w-4 text-blue-100" />} accent="bg-blue-800" />
-        <BizStatCard label="Previsão de caixa" value={fmtBRL(ultimo?.s.previsao ?? 0)} icon={<Scale className="h-4 w-4 text-slate-100" />} accent={(ultimo?.s.previsao ?? 0) >= 0 ? "bg-emerald-700" : "bg-rose-600"} />
+        <BizStatCard label={ultimo ? `Previsão em ${ultimo.label}` : "Previsão de caixa"} value={fmtBRL(ultimo?.s.previsao ?? 0)} icon={<Scale className="h-4 w-4 text-slate-100" />} accent={(ultimo?.s.previsao ?? 0) >= 0 ? "bg-emerald-700" : "bg-rose-600"} />
       </div>
       <div className="bg-white rounded-lg border border-slate-700/20 overflow-hidden shadow-xs">
         <div className="px-3.5 py-2 border-b border-slate-200 bg-slate-800">

@@ -181,7 +181,7 @@ export default function BizMonthView({
                     </select>
                   </td>
                   <td className="px-2 py-1.5 text-center">
-                    <button onClick={() => updateReceber(r.id, { recebido: !r.recebido })} aria-pressed={!!r.recebido} aria-label={r.recebido ? "Recebido — clicar para reabrir" : "Marcar como recebido"} className={`transition-all p-1 ${r.recebido ? "text-emerald-600" : "text-slate-300 hover:text-emerald-500"}`} title={r.recebido ? "Recebido — clicar para reabrir" : "Marcar como recebido"}>
+                    <button onClick={() => updateReceber(r.id, { recebido: !r.recebido })} type="button" aria-pressed={!!r.recebido} aria-label={`Recebido: ${r.descricao || "conta sem descrição"}`} className={`transition-all p-1 ${r.recebido ? "text-emerald-600" : "text-slate-300 hover:text-emerald-500"}`} title={r.recebido ? "Recebido — clicar para reabrir" : "Marcar como recebido"}>
                       <CheckCircle2 className="h-4 w-4" />
                     </button>
                   </td>

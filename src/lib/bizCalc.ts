@@ -6,10 +6,12 @@ export function computeBizSummary(data: BizMonthData, kpis: BizKpis): BizSummary
   const filterByPrazo = (items: { prazo: number; valor: number }[], prazo: number) =>
     items.filter((i) => i.prazo === prazo).reduce((s, i) => s + (i.valor || 0), 0);
 
-  const receber7 = filterByPrazo(data.receber, 7);
-  const receber15 = filterByPrazo(data.receber, 15);
-  const receber30 = filterByPrazo(data.receber, 30);
-  const receberTotal = data.receber.reduce((s, i) => s + (i.valor || 0), 0);
+  // Só o que ainda não foi recebido entra nos valores a receber (como o "Pago" já faz nas contas a pagar).
+  const receberEmAberto = data.receber.filter((r) => !r.recebido);
+  const receber7 = filterByPrazo(receberEmAberto, 7);
+  const receber15 = filterByPrazo(receberEmAberto, 15);
+  const receber30 = filterByPrazo(receberEmAberto, 30);
+  const receberTotal = receberEmAberto.reduce((s, i) => s + (i.valor || 0), 0);
 
   const pagarEmAberto = data.pagar.filter((i) => !i.pago);
   const pagar7 = filterByPrazo(pagarEmAberto, 7);
