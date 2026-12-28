@@ -30,7 +30,7 @@ export default function CashFlowChart({ summary }: Props) {
           return (
             <div key={j.label} className="flex flex-col items-center gap-2 flex-1">
               <div className="flex items-end justify-center gap-2 h-32 w-full">
-                <div className="flex flex-col items-center w-1/2">
+                <div className="flex flex-col items-center justify-end h-full w-1/2">
                   <span className="text-[8px] text-emerald-700 font-semibold tabular-nums mb-1">
                     {fmtBRL(summary[j.receber])}
                   </span>
@@ -39,7 +39,7 @@ export default function CashFlowChart({ summary }: Props) {
                     style={{ height: `${Math.max(recH, 2)}%` }}
                   />
                 </div>
-                <div className="flex flex-col items-center w-1/2">
+                <div className="flex flex-col items-center justify-end h-full w-1/2">
                   <span className="text-[8px] text-blue-800 font-semibold tabular-nums mb-1">
                     {fmtBRL(summary[j.pagar])}
                   </span>

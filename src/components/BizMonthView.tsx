@@ -2,7 +2,10 @@ import MobileTable from '../mobile/MobileTable';
 import { Plus, Trash2, Building2, CheckCircle2 } from "lucide-react";
 import type { BizMonthData, BizKpis, BizAccount, BizReceberItem, BizPagarItem } from "../lib/bizTypes";
 import { uid } from "../lib/types";
-import { computeBizSummary, fmtBRL } from "../lib/bizCalc";
+import { computeBizSummary, computeBizSimples, fmtBRL } from "../lib/bizCalc";
+import { useBizModo } from "../lib/bizModo";
+import BizModoToggle from "./biz/BizModoToggle";
+import BizSimpleCards from "./biz/BizSimpleCards";
 import BizSummaryCards from "./biz/BizSummaryCards";
 import CashFlowChart from "./biz/CashFlowChart";
 import InadimplenciaDonut from "./biz/InadimplenciaDonut";
@@ -34,6 +37,9 @@ export default function BizMonthView({
   lastSavedAt,
 }: Props) {
   const summary = computeBizSummary(data, kpis);
+  const simples = computeBizSimples(data);
+  const [modo] = useBizModo();
+  const avancado = modo === "avancado";
 
   const updateConta = (id: string, patch: Partial<BizAccount>) =>
     onDataChange({ ...data, contas: data.contas.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
@@ -71,10 +77,11 @@ export default function BizMonthView({
           </div>
           <div>
             <h1 className="text-lg font-bold text-slate-900">Empresarial — {monthLabel}</h1>
-            <p className="text-[11px] text-slate-500">Controle Financeiro Empresarial · edição manual</p>
+            <p className="text-[11px] text-slate-500">{avancado ? "Controle Financeiro Empresarial · todos os indicadores" : "Caixa, contas a receber e a pagar"}</p>
           </div>
         </div>
-        <div className="text-right">
+        <div className="flex items-center gap-3 flex-wrap justify-end">
+          <BizModoToggle />
           {saving ? (
             <span className="text-[10px] text-emerald-700 font-semibold animate-pulse">Salvando...</span>
           ) : lastSavedAt ? (
@@ -85,17 +92,19 @@ export default function BizMonthView({
         </div>
       </div>
 
-      {/* MÓDULO 1: CONTROLE */}
-      <BizSummaryCards summary={summary} monthLabel={monthLabel} />
+      {!avancado && <BizSimpleCards s={simples} />}
 
-      <div>
+      {/* MÓDULO 1: CONTROLE */}
+      {avancado && <BizSummaryCards summary={summary} monthLabel={monthLabel} />}
+
+      {avancado && <div>
         <h2 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Módulo 1 · Controle (Sobrevivência)</h2>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <CashFlowChart summary={summary} />
           <InadimplenciaDonut summary={summary} />
           <BurnRateCard summary={summary} />
         </div>
-      </div>
+      </div>}
 
       {/* Editable data: contas, receber, pagar, custos fixos */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -139,8 +148,12 @@ export default function BizMonthView({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-white rounded-lg border border-slate-700/20 overflow-hidden shadow-xs">
-          <div className="px-3.5 py-2 border-b border-slate-200 bg-emerald-700">
+          <div className="px-3.5 py-2 border-b border-slate-200 bg-emerald-700 flex items-center justify-between">
             <h3 className="text-xs font-bold uppercase tracking-tight text-white">Contas a Receber</h3>
+            <div className="flex items-center gap-2">
+              <span className="text-[9px] font-semibold text-emerald-50 bg-emerald-900/40 px-1.5 py-0.5 rounded tabular-nums">Recebido {fmtBRL(simples.receberRecebido)}</span>
+              <span className="text-[9px] font-semibold text-emerald-50 bg-emerald-900/40 px-1.5 py-0.5 rounded tabular-nums">{simples.receberAberto > 0 ? `A receber ${fmtBRL(simples.receberAberto)}` : "Tudo recebido"}</span>
+            </div>
           </div>
           <MobileTable className="w-full text-xs">
             <thead>
@@ -148,23 +161,29 @@ export default function BizMonthView({
                 <th className="text-left font-medium px-3 py-1.5">Descrição</th>
                 <th className="text-right font-medium px-2 py-1.5 w-24">Valor</th>
                 <th className="text-center font-medium px-2 py-1.5 w-20">Prazo</th>
+                <th className="text-center font-medium px-2 py-1.5 w-12">Recebido</th>
                 <th className="w-8" />
               </tr>
             </thead>
             <tbody>
               {data.receber.length === 0 && (
-                <tr><td colSpan={4} className="text-center text-slate-400 py-3 text-[11px]">Nenhum item.</td></tr>
+                <tr><td colSpan={5} className="text-center text-slate-400 py-3 text-[11px]">Nenhum item.</td></tr>
               )}
               {data.receber.map((r) => (
-                <tr key={r.id} className="border-b border-slate-50">
-                  <td className="px-3 py-1.5"><input type="text" value={r.descricao} onChange={(e) => updateReceber(r.id, { descricao: e.target.value })} placeholder="Cliente / NF..." className={textInputCls} /></td>
-                  <td className="px-2 py-1.5"><input type="number" step="0.01" value={r.valor || ""} onChange={(e) => updateReceber(r.id, { valor: parseFloat(e.target.value) || 0 })} placeholder="0,00" className={inputCls} /></td>
+                <tr key={r.id} className={`border-b border-slate-50 hover:bg-slate-50/60 transition-colors ${r.recebido ? "opacity-50" : ""}`}>
+                  <td className="px-3 py-1.5"><input type="text" value={r.descricao} onChange={(e) => updateReceber(r.id, { descricao: e.target.value })} placeholder="Cliente / NF..." className={`${textInputCls} ${r.recebido ? "line-through" : ""}`} /></td>
+                  <td className="px-2 py-1.5"><input type="number" step="0.01" value={r.valor || ""} onChange={(e) => updateReceber(r.id, { valor: parseFloat(e.target.value) || 0 })} placeholder="0,00" className={`${inputCls} ${r.recebido ? "line-through" : ""}`} /></td>
                   <td className="px-2 py-1.5">
                     <select value={r.prazo} onChange={(e) => updateReceber(r.id, { prazo: parseInt(e.target.value, 10) as 7 | 15 | 30 })} className="w-full bg-white text-center text-slate-700 text-xs border border-slate-200 rounded px-1 py-1 focus:outline-none focus:border-slate-400">
                       <option value={7}>7d</option>
                       <option value={15}>15d</option>
                       <option value={30}>30d</option>
                     </select>
+                  </td>
+                  <td className="px-2 py-1.5 text-center">
+                    <button onClick={() => updateReceber(r.id, { recebido: !r.recebido })} aria-pressed={!!r.recebido} aria-label={r.recebido ? "Recebido — clicar para reabrir" : "Marcar como recebido"} className={`transition-all p-1 ${r.recebido ? "text-emerald-600" : "text-slate-300 hover:text-emerald-500"}`} title={r.recebido ? "Recebido — clicar para reabrir" : "Marcar como recebido"}>
+                      <CheckCircle2 className="h-4 w-4" />
+                    </button>
                   </td>
                   <td className="px-1 py-1.5 text-center"><button onClick={() => removeReceber(r.id)} className="text-slate-300 hover:text-rose-500 transition-colors p-1"><Trash2 className="h-3.5 w-3.5" /></button></td>
                 </tr>
@@ -225,6 +244,7 @@ export default function BizMonthView({
         </div>
       </div>
 
+      {avancado && <>
       {/* MÓDULO 2: ESCALA */}
       <div>
         <h2 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Módulo 2 · Escala (Crescimento & Aquisição)</h2>
@@ -275,6 +295,13 @@ export default function BizMonthView({
           <ScenarioSimulator kpis={kpis} summary={summary} />
         </div>
       </div>
+      </>}
+
+      {!avancado && (
+        <p className="text-[11px] text-slate-500">
+          No modo avançado ficam a margem por produto, as metas, os indicadores de aquisição (CAC, LTV, ROAS) e o simulador de cenários.
+        </p>
+      )}
     </div>
   );
 }

@@ -1,13 +1,17 @@
 import MobileTable from '../mobile/MobileTable';
-import { Building2, Wallet, TrendingUp, TrendingDown, Flame } from "lucide-react";
+import { Building2, Wallet, TrendingUp, TrendingDown, Flame, Scale } from "lucide-react";
 import type { BizMonthRecord } from "../lib/bizTypes";
-import { computeBizSummary, fmtBRL, fmtNum } from "../lib/bizCalc";
+import { computeBizSummary, computeBizSimples, fmtBRL, fmtNum } from "../lib/bizCalc";
+import { useBizModo } from "../lib/bizModo";
+import BizModoToggle from "./biz/BizModoToggle";
 
 interface Props {
   months: BizMonthRecord[];
 }
 
 export default function BizDashboardAnual({ months }: Props) {
+  const [modo] = useBizModo();
+  if (modo !== "avancado") return <BizAnualSimples months={months} />;
   const rows = months.map((m) => {
     const s = computeBizSummary(m.data, m.kpis);
     return { ...m, summary: s };
@@ -28,15 +32,7 @@ export default function BizDashboardAnual({ months }: Props) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2">
-        <div className="p-1.5 bg-slate-800 rounded-md">
-          <Building2 className="h-5 w-5 text-emerald-400" />
-        </div>
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Dashboard Empresarial Anual</h1>
-          <p className="text-[11px] text-slate-500">Consolidação de todos os meses · controle financeiro empresarial</p>
-        </div>
-      </div>
+      <Cabecalho titulo="Dashboard Empresarial Anual" subtitulo="Consolidação de todos os meses · todos os indicadores" />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
         <BizStatCard label="Saldo Consolidado" value={fmtBRL(totalSaldo)} icon={<Wallet className="h-4 w-4 text-slate-100" />} accent="bg-slate-800" />
@@ -143,6 +139,73 @@ function BizStatCard({ label, value, icon, accent }: { label: string; value: str
         <span className={`${accent} rounded-md p-1`}>{icon}</span>
       </div>
       <span className="text-base font-bold text-slate-800 tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+function Cabecalho({ titulo, subtitulo }: { titulo: string; subtitulo: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="flex items-center gap-2">
+        <div className="p-1.5 bg-slate-800 rounded-md">
+          <Building2 className="h-5 w-5 text-emerald-400" />
+        </div>
+        <div>
+          <h1 className="text-lg font-bold text-slate-900">{titulo}</h1>
+          <p className="text-[11px] text-slate-500">{subtitulo}</p>
+        </div>
+      </div>
+      <BizModoToggle />
+    </div>
+  );
+}
+
+// Visão anual do modo simples: mês a mês, quanto havia disponível, quanto faltava receber e pagar e a previsão.
+function BizAnualSimples({ months }: Props) {
+  const rows = months.map((m) => ({ ...m, s: computeBizSimples(m.data) }));
+  const preenchidos = rows.filter((r) => r.s.caixa !== 0 || r.s.receberAberto + r.s.receberRecebido > 0 || r.s.pagarAberto + r.s.pagarPago > 0);
+  const ultimo = preenchidos[preenchidos.length - 1];
+  return (
+    <div className="space-y-5">
+      <Cabecalho titulo="Resumo Empresarial do Ano" subtitulo="Caixa, contas a receber e a pagar, mês a mês" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+        <BizStatCard label={ultimo ? `Disponível em ${ultimo.label}` : "Dinheiro disponível"} value={fmtBRL(ultimo?.s.caixa ?? 0)} icon={<Wallet className="h-4 w-4 text-slate-100" />} accent="bg-slate-800" />
+        <BizStatCard label={ultimo ? `A receber em ${ultimo.label}` : "A receber"} value={fmtBRL(ultimo?.s.receberAberto ?? 0)} icon={<TrendingUp className="h-4 w-4 text-emerald-100" />} accent="bg-emerald-700" />
+        <BizStatCard label={ultimo ? `A pagar em ${ultimo.label}` : "A pagar"} value={fmtBRL(ultimo?.s.pagarAberto ?? 0)} icon={<TrendingDown className="h-4 w-4 text-blue-100" />} accent="bg-blue-800" />
+        <BizStatCard label="Previsão de caixa" value={fmtBRL(ultimo?.s.previsao ?? 0)} icon={<Scale className="h-4 w-4 text-slate-100" />} accent={(ultimo?.s.previsao ?? 0) >= 0 ? "bg-emerald-700" : "bg-rose-600"} />
+      </div>
+      <div className="bg-white rounded-lg border border-slate-700/20 overflow-hidden shadow-xs">
+        <div className="px-3.5 py-2 border-b border-slate-200 bg-slate-800">
+          <h3 className="text-xs font-bold uppercase tracking-tight text-white">Mês a mês</h3>
+        </div>
+        <MobileTable className="w-full text-xs">
+          <thead>
+            <tr className="text-[8px] uppercase tracking-wide text-slate-400 border-b border-slate-100">
+              <th className="text-left font-medium px-3 py-2">Mês</th>
+              <th className="text-right font-medium px-2 py-2">Disponível</th>
+              <th className="text-right font-medium px-2 py-2">A receber</th>
+              <th className="text-right font-medium px-2 py-2">A pagar</th>
+              <th className="text-right font-medium px-2 py-2">Previsão</th>
+              <th className="text-right font-medium px-3 py-2">Reserva</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} className="border-b border-slate-50 hover:bg-slate-50/60 transition-colors">
+                <td className="px-3 py-2 font-medium text-slate-700">{r.label}</td>
+                <td className="px-2 py-2 text-right tabular-nums text-slate-600">{fmtBRL(r.s.caixa)}</td>
+                <td className="px-2 py-2 text-right tabular-nums text-emerald-700 font-medium">{fmtBRL(r.s.receberAberto)}</td>
+                <td className="px-2 py-2 text-right tabular-nums text-blue-700 font-medium">{fmtBRL(r.s.pagarAberto)}</td>
+                <td className={`px-2 py-2 text-right tabular-nums font-semibold ${r.s.previsao >= 0 ? "text-slate-800" : "text-rose-600"}`}>{fmtBRL(r.s.previsao)}</td>
+                <td className={`px-3 py-2 text-right tabular-nums ${r.s.reserva === "critica" ? "text-rose-600" : r.s.reserva === "atencao" ? "text-amber-600" : "text-slate-600"}`}>{r.s.mesesReserva === null ? "—" : `${fmtNum(r.s.mesesReserva, 1)} meses`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </MobileTable>
+      </div>
+      <p className="text-[11px] text-slate-500">
+        Meses preenchidos: <strong className="text-slate-700">{preenchidos.length}/{rows.length}</strong>. Os valores de cada mês são os que você registrou naquele mês; o resumo de cima mostra o último mês preenchido. Margem, metas e indicadores de aquisição ficam no modo avançado.
+      </p>
     </div>
   );
 }

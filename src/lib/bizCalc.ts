@@ -110,3 +110,42 @@ export function simulateScenario(
     projecaoReceita,
   };
 }
+
+// Resumo do modo simples: só o que responde "quanto tenho, quanto entra, quanto sai e quanto vai sobrar".
+export interface BizSimples {
+  caixa: number;
+  receberAberto: number;
+  receberRecebido: number;
+  pagarAberto: number;
+  pagarPago: number;
+  previsao: number;
+  receber7: number;
+  pagar7: number;
+  custosFixos: number;
+  mesesReserva: number | null;
+  reserva: "critica" | "atencao" | "saudavel" | null;
+}
+
+export function computeBizSimples(data: BizMonthData): BizSimples {
+  const soma = (itens: { valor: number }[]) => itens.reduce((s, i) => s + (i.valor || 0), 0);
+  const caixa = data.contas.reduce((s, c) => s + (c.saldo || 0), 0);
+  const receberAbertos = data.receber.filter((r) => !r.recebido);
+  const pagarAbertos = data.pagar.filter((p) => !p.pago);
+  const receberAberto = soma(receberAbertos);
+  const pagarAberto = soma(pagarAbertos);
+  const custosFixos = data.custosFixos || 0;
+  const mesesReserva = custosFixos > 0 ? caixa / custosFixos : null;
+  return {
+    caixa,
+    receberAberto,
+    receberRecebido: soma(data.receber.filter((r) => r.recebido)),
+    pagarAberto,
+    pagarPago: soma(data.pagar.filter((p) => p.pago)),
+    previsao: caixa + receberAberto - pagarAberto,
+    receber7: soma(receberAbertos.filter((r) => r.prazo === 7)),
+    pagar7: soma(pagarAbertos.filter((p) => p.prazo === 7)),
+    custosFixos,
+    mesesReserva,
+    reserva: mesesReserva === null ? null : mesesReserva < 2 ? "critica" : mesesReserva < 4 ? "atencao" : "saudavel",
+  };
+}
