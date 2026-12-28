@@ -23,7 +23,8 @@ test('pessoal: nível sobe quando sobra dinheiro, e meses fora de ordem são ord
   const r = analisarAnoPessoal(meses, 2027);
   assert.equal(r.mesesComDados, 3);
   assert.equal(r.nivel.estado, 'subiu');
-  assert.match(r.nivel.texto, /Entraram R\$\s15\.000,00/);
+  assert.match(r.nivel.texto, /Você ganhou R\$\s15\.000,00/);
+  assert.equal(r.nivel.titulo, 'Sobrou dinheiro no ano');
   assert.ok(r.acertos.some((a) => /Sobrou dinheiro em 3 de 3 meses/.test(a.texto)));
 });
 
@@ -53,7 +54,7 @@ test('pessoal: meses no vermelho e custo fixo subindo aparecem como gargalos dos
 test('pessoal: renda de uma fonte só e sem investimentos', () => {
   const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)], saidasFixos: [item('Aluguel', 1000)] })], 2027);
   assert.equal(r.pilares.find((p) => p.chave === 'automaticas')!.status, 'sem-dados');
-  assert.ok(r.gargalos.some((g) => /Dependência de uma torneira/.test(g.texto)));
+  assert.ok(r.gargalos.some((g) => /vem de uma fonte só/.test(g.texto)));
   assert.ok(!r.gargalos.some((g) => g.pilar === 'automaticas'));
 });
 
@@ -163,4 +164,14 @@ test('empresarial: fonte de receita mudando no ano não gera queda falsa de fatu
   const r = analisarAnoEmpresarial(meses, 2027);
   assert.ok(!r.gargalos.some((g) => /faturamento caiu/.test(g.texto)));
   assert.notEqual(r.pilares.find((p) => p.chave === 'torneira')!.status, 'ruim');
+});
+
+test('texto simples: sem a metáfora do balde no que a pessoa lê', () => {
+  const p = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 4000)], saidasFixos: [item('Aluguel', 1000)] }), mes(6, { entradas: [item('Salário', 3000)], saidasFixos: [item('Aluguel', 1600)], saidasVariaveis: [item('Juros do cartão', 200)] })], 2027);
+  const e = analisarAnoEmpresarial([biz(0, { contas: [{ id: 'c', label: 'PJ', saldo: 9000 }], custosFixos: 3000 }), biz(5, { contas: [{ id: 'c', label: 'PJ', saldo: 4000 }], custosFixos: 3500 })], 2027);
+  const visivel = (r: typeof p) => JSON.stringify({ n: r.nivel, p: r.pilares.map((x) => [x.titulo, x.pergunta, x.resumo, x.indicadores]), a: r.acertos.map((x) => x.texto), g: r.gargalos.map((x) => x.texto), pl: Object.values(r.plano), no: r.notas }).toLowerCase();
+  for (const t of [visivel(p), visivel(e)]) for (const termo of ['balde', 'torneira', 'ralo', 'água', 'vazamento', 'metade dos meses']) assert.ok(!t.includes(termo), termo);
+  assert.equal(e.nivel.titulo, 'O caixa da empresa diminuiu');
+  assert.deepEqual(p.pilares.map((x) => x.titulo), ['Desperdícios', 'Custo de vida', 'Renda', 'Patrimônio']);
+  assert.deepEqual(e.pilares.map((x) => x.titulo), ['Desperdícios', 'Custos fixos', 'Faturamento', 'Reserva de caixa']);
 });

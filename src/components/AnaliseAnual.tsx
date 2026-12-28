@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Droplets, CheckCircle2, AlertTriangle, ListChecks, ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
 import { fmtBRL } from "../lib/calc";
-import { PILAR_TITULO, type Relatorio, type PilarChave, type Status } from "../lib/analiseAnual";
+import type { Relatorio, PilarChave, Status } from "../lib/analiseAnual";
 
 // Painel "Análise do ano", aberto a partir do mês de dezembro (pessoal e empresarial).
 const STATUS: Record<Status, { rotulo: string; chip: string }> = {
@@ -13,10 +13,10 @@ const STATUS: Record<Status, { rotulo: string; chip: string }> = {
 };
 
 const NIVEL = {
-  subiu: { icone: <ArrowUpRight className="h-5 w-5 text-emerald-700" />, caixa: "bg-emerald-50 border-emerald-200", titulo: "O nível da água subiu" },
-  estagnou: { icone: <Minus className="h-5 w-5 text-amber-700" />, caixa: "bg-amber-50 border-amber-200", titulo: "O nível da água ficou parado" },
-  baixou: { icone: <ArrowDownRight className="h-5 w-5 text-rose-700" />, caixa: "bg-rose-50 border-rose-200", titulo: "O nível da água baixou" },
-  "sem-dados": { icone: <Minus className="h-5 w-5 text-slate-500" />, caixa: "bg-slate-50 border-slate-200", titulo: "Sem dados para analisar" },
+  subiu: { icone: <ArrowUpRight className="h-5 w-5 text-emerald-700" />, caixa: "bg-emerald-50 border-emerald-200" },
+  estagnou: { icone: <Minus className="h-5 w-5 text-amber-700" />, caixa: "bg-amber-50 border-amber-200" },
+  baixou: { icone: <ArrowDownRight className="h-5 w-5 text-rose-700" />, caixa: "bg-rose-50 border-rose-200" },
+  "sem-dados": { icone: <Minus className="h-5 w-5 text-slate-500" />, caixa: "bg-slate-50 border-slate-200" },
 };
 
 const ORDEM: PilarChave[] = ["buracos", "ralos", "torneira", "automaticas"];
@@ -50,8 +50,8 @@ export default function AnaliseAnual({ relatorio }: { relatorio: () => Relatorio
           <div className={`rounded-lg border p-3.5 flex gap-3 ${NIVEL[r.nivel.estado].caixa}`}>
             {NIVEL[r.nivel.estado].icone}
             <div>
-              <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600">Diagnóstico geral do balde</span>
-              <h3 className="text-sm font-bold text-slate-900">{NIVEL[r.nivel.estado].titulo}</h3>
+              <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600">Resumo do ano</span>
+              <h3 className="text-sm font-bold text-slate-900">{r.nivel.titulo}</h3>
               <p className="text-[12px] text-slate-700 mt-1">{r.nivel.texto}</p>
             </div>
           </div>
@@ -93,7 +93,7 @@ export default function AnaliseAnual({ relatorio }: { relatorio: () => Relatorio
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {ORDEM.filter((k) => r.plano[k].length).map((k) => (
                     <div key={k}>
-                      <h5 className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">{PILAR_TITULO[k]}</h5>
+                      <h5 className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">{r.pilares.find((p) => p.chave === k)?.titulo}</h5>
                       <ul className="mt-1 space-y-1 list-disc pl-4 text-[12px] text-slate-700">
                         {r.plano[k].map((t) => <li key={t}>{t}</li>)}
                       </ul>

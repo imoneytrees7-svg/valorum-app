@@ -1,6 +1,7 @@
-// Análise do ano ("metáfora do balde"): motor de regras que roda no aparelho, só com os números registrados.
-// Quatro pilares: buracos (desperdícios e vazamentos), ralos (custo de vida), torneira principal (renda)
-// e torneiras automáticas (patrimônio e proventos registrados). Não envia dados a ninguém e não recomenda investimentos.
+// Análise do ano: motor de regras que roda no aparelho, só com os números registrados.
+// Quatro blocos: desperdícios, custo de vida (custos fixos), renda (faturamento) e patrimônio (reserva de caixa).
+// A ideia do "balde" foi só a base do raciocínio; o texto para o usuário é simples e direto (pedido do titular, 28/12).
+// Não envia dados a ninguém e não recomenda investimentos.
 // Parecer de conformidade (T-0053): o pilar 4 pessoal só descreve os registros, sem meta, sem nota vermelha e sem gargalo.
 import { fmtBRL } from "./calc";
 import type { LineItem, MonthRecord } from "./types";
@@ -20,7 +21,7 @@ export interface Relatorio {
   ambiente: "pessoal" | "empresarial";
   mesesComDados: number;
   mesesNoAno: number;
-  nivel: { estado: "subiu" | "estagnou" | "baixou" | "sem-dados"; texto: string };
+  nivel: { estado: "subiu" | "estagnou" | "baixou" | "sem-dados"; titulo: string; texto: string };
   pilares: Pilar[];
   acertos: Achado[];
   gargalos: Achado[];
@@ -28,11 +29,13 @@ export interface Relatorio {
   notas: string[];
 }
 
-export const PILAR_TITULO: Record<PilarChave, string> = {
-  buracos: "Tampar os buracos do balde",
-  ralos: "Fechar os ralos",
-  torneira: "Abrir a torneira principal",
-  automaticas: "Instalar torneiras automáticas",
+export const PILAR_TITULO: Record<"pessoal" | "empresarial", Record<PilarChave, string>> = {
+  pessoal: { buracos: "Desperdícios", ralos: "Custo de vida", torneira: "Renda", automaticas: "Patrimônio" },
+  empresarial: { buracos: "Desperdícios", ralos: "Custos fixos", torneira: "Faturamento", automaticas: "Reserva de caixa" },
+};
+const TITULO_NIVEL = {
+  pessoal: { subiu: "Sobrou dinheiro no ano", estagnou: "O ano fechou no zero a zero", baixou: "Faltou dinheiro no ano" },
+  empresarial: { subiu: "O caixa da empresa cresceu", estagnou: "O caixa da empresa ficou estável", baixou: "O caixa da empresa diminuiu" },
 };
 
 // Nomes que indicam dinheiro que sai sem trazer nada em troca. É uma busca pelo nome que a pessoa deu ao item.
@@ -118,7 +121,7 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   // Nível da água: o que sobrou da renda no ano (e, se houver, a variação do patrimônio registrado).
   const limiar = 0.02 * renda;
   const estado = sobra > limiar ? "subiu" : sobra < -limiar ? "baixou" : "estagnou";
-  const nivelTexto = `Entraram ${fmtBRL(renda)} e saíram ${fmtBRL(saidas)} em ${cheios.length} ${cheios.length === 1 ? "mês" : "meses"} registrados, ${sobra >= 0 ? "sobrando" : "faltando"} ${fmtBRL(Math.abs(sobra))}${renda > 0 ? ` (${pct(Math.abs(sobra) / renda)} da renda)` : ""}.${varPat !== null ? ` O patrimônio registrado foi de ${fmtBRL(patIni!)} (${patrimonios[0].label}) para ${fmtBRL(patFim!)} (${patrimonios[patrimonios.length - 1].label}).` : ""}`;
+  const nivelTexto = `Você ganhou ${fmtBRL(renda)} e gastou ${fmtBRL(saidas)} em ${cheios.length} ${cheios.length === 1 ? "mês" : "meses"} registrados, ${sobra >= 0 ? "sobrando" : "faltando"} ${fmtBRL(Math.abs(sobra))}${renda > 0 ? ` (${pct(Math.abs(sobra) / renda)} da renda)` : ""}.${varPat !== null ? ` O patrimônio registrado foi de ${fmtBRL(patIni!)} (${patrimonios[0].label}) para ${fmtBRL(patFim!)} (${patrimonios[patrimonios.length - 1].label}).` : ""}`;
 
   // 1. Buracos.
   const vazamentos = agrupar(cheios.flatMap((m) => m.gastos.filter((g) => VAZAMENTO.test(g.nome))));
@@ -129,7 +132,7 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   const taxas = soma(cheios.map((m) => ({ valor: m.taxas })));
   const buracos = totVaz + estouro + taxas;
   const pBuracos: Pilar = {
-    chave: "buracos", titulo: PILAR_TITULO.buracos, pergunta: "Desperdícios e vazamentos",
+    chave: "buracos", titulo: PILAR_TITULO.pessoal.buracos, pergunta: "Juros, multas, tarifas e gastos acima do previsto",
     status: renda > 0 && buracos > 0.05 * renda ? "ruim" : buracos > 0 ? "atencao" : "bom",
     resumo: buracos > 0 ? `${fmtBRL(buracos)} saíram por juros, multas, tarifas, taxas ou gastos acima do previsto.` : "Nenhum juro, multa, tarifa ou estouro do previsto foi registrado.",
     indicadores: [
@@ -151,13 +154,13 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   const inflacao = cresceSaida !== null && cresceSaida > 0.05 && cresceSaida > (cresceRenda ?? 0) + 0.05;
   const categorias = agrupar(cheios.flatMap((m) => m.gastos)).slice(0, 3);
   const pRalos: Pilar = {
-    chave: "ralos", titulo: PILAR_TITULO.ralos, pergunta: "Custo de vida e saídas necessárias",
+    chave: "ralos", titulo: PILAR_TITULO.pessoal.ralos, pergunta: "Quanto custou manter a rotina",
     status: renda <= 0 ? "sem-dados" : (peso !== null && peso > 0.6) || inflacao ? "ruim" : (peso !== null && peso > 0.5) || (varFixo ?? 0) > 0.05 ? "atencao" : "bom",
-    resumo: inflacao ? `As saídas cresceram ${pct(cresceSaida!)} da primeira para a segunda metade dos meses, mais do que a renda (${cresceRenda === null ? "sem comparação" : pct(cresceRenda)}).` : peso !== null ? `Custos fixos e parcelas levaram ${pct(peso)} da renda do ano.` : "Sem renda registrada para comparar.",
+    resumo: inflacao ? `Os gastos cresceram ${pct(cresceSaida!)} do começo para o fim do ano, mais do que a renda (${cresceRenda === null ? "sem comparação" : pct(cresceRenda)}).` : peso !== null ? `Custos fixos e parcelas levaram ${pct(peso)} da renda do ano.` : "Sem renda registrada para comparar.",
     indicadores: [
       { rotulo: "Custo fixo mensal (primeiro → último mês)", valor: comFixo.length ? `${fmtBRL(fixoIni)} → ${fmtBRL(fixoFim)}${varFixo !== null ? ` (${varFixo >= 0 ? "+" : ""}${pct(varFixo)})` : ""}` : "—" },
-      { rotulo: "Fixos + parcelas sobre a renda (referência: até 50%)", valor: peso === null ? "—" : pct(peso) },
-      { rotulo: "Meses em que saiu mais do que entrou", valor: `${negativos.length} de ${cheios.length}` },
+      { rotulo: "Parte da renda em custos fixos e parcelas (referência: até 50%)", valor: peso === null ? "—" : pct(peso) },
+      { rotulo: "Meses em que gastou mais do que ganhou", valor: `${negativos.length} de ${cheios.length}` },
       { rotulo: "Maiores gastos do ano", valor: categorias.length ? categorias.map((c) => `${c.nome} ${fmtBRL(c.valor)}`).join(" · ") : "—" },
     ],
   };
@@ -170,13 +173,13 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   const fontes = agrupar(cheios.flatMap((m) => m.fontes));
   const concentracao = renda > 0 && fontes.length ? fontes[0].valor / renda : null;
   const pTorneira: Pilar = {
-    chave: "torneira", titulo: PILAR_TITULO.torneira, pergunta: "Renda ativa",
+    chave: "torneira", titulo: PILAR_TITULO.pessoal.torneira, pergunta: "Quanto entrou e de onde veio",
     status: renda <= 0 ? "sem-dados" : (varRenda ?? 0) < -0.1 ? "ruim" : (concentracao ?? 0) >= 0.8 || (cv ?? 0) > 0.3 ? "atencao" : "bom",
-    resumo: renda <= 0 ? "Nenhuma renda registrada no ano." : `Renda média de ${fmtBRL(rendaMedia)} por mês${varRenda !== null ? `, ${varRenda >= 0 ? "subindo" : "caindo"} ${pct(Math.abs(varRenda))} da primeira para a segunda metade dos meses` : ""}.`,
+    resumo: renda <= 0 ? "Nenhuma renda registrada no ano." : `Renda média de ${fmtBRL(rendaMedia)} por mês${varRenda !== null ? `, ${varRenda >= 0 ? "subindo" : "caindo"} ${pct(Math.abs(varRenda))} do começo para o fim do ano` : ""}.`,
     indicadores: [
       { rotulo: "Renda do ano", valor: fmtBRL(renda) },
-      { rotulo: "Variação entre as metades dos meses", valor: varRenda === null ? "—" : `${varRenda >= 0 ? "+" : ""}${pct(varRenda)}` },
-      { rotulo: "Constância (oscilação mês a mês)", valor: cv === null ? "—" : cv <= 0.1 ? "estável" : cv <= 0.3 ? `oscila ${pct(cv)}` : `instável (${pct(cv)})` },
+      { rotulo: "Variação do começo para o fim do ano", valor: varRenda === null ? "—" : `${varRenda >= 0 ? "+" : ""}${pct(varRenda)}` },
+      { rotulo: "Diferença de um mês para outro", valor: cv === null ? "—" : cv <= 0.1 ? "pequena" : cv <= 0.3 ? `média (${pct(cv)})` : `grande (${pct(cv)})` },
       { rotulo: "Maior fonte", valor: concentracao === null ? "—" : `${fontes[0].nome}: ${pct(concentracao)} da renda (${fontes.length} ${fontes.length === 1 ? "fonte" : "fontes"})` },
     ],
   };
@@ -189,14 +192,14 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   const mProv = metades(todos.map((m) => m.proventos));
   const temInvest = aportes > 0 || proventos > 0 || patrimonios.length > 0;
   const pAuto: Pilar = {
-    chave: "automaticas", titulo: PILAR_TITULO.automaticas, pergunta: "Patrimônio e proventos registrados",
+    chave: "automaticas", titulo: PILAR_TITULO.pessoal.automaticas, pergunta: "O que foi guardado e os proventos registrados",
     status: !temInvest ? "sem-dados" : "registro",
     resumo: !temInvest ? "Nenhum investimento, aporte ou provento registrado no Patrimônio." : taxaAporte !== null ? `Os aportes registrados somaram ${fmtBRL(aportes)}, o equivalente a ${pct(taxaAporte)} da renda registrada.` : "Não há aportes registrados como movimentação; a análise usa o saldo do Patrimônio.",
     indicadores: [
       { rotulo: "Aportes registrados", valor: aportes > 0 ? `${fmtBRL(aportes)} em ${mesesComAporte} ${mesesComAporte === 1 ? "mês" : "meses"}` : "nenhum" },
       { rotulo: "Aportes sobre a renda registrada", valor: taxaAporte === null ? "—" : pct(taxaAporte) },
       { rotulo: "Patrimônio registrado (início → fim)", valor: varPat === null ? "—" : `${fmtBRL(patIni!)} → ${fmtBRL(patFim!)}` },
-      { rotulo: "Proventos recebidos no ano", valor: proventos > 0 ? `${fmtBRL(proventos)}${mProv && mProv.primeira > 0 ? ` (${mProv.segunda >= mProv.primeira ? "crescendo" : "caindo"} entre as metades dos meses)` : ""}` : "nenhum registrado" },
+      { rotulo: "Proventos recebidos no ano", valor: proventos > 0 ? `${fmtBRL(proventos)}${mProv && mProv.primeira > 0 ? ` (${mProv.segunda >= mProv.primeira ? "crescendo" : "caindo"} do começo para o fim do ano)` : ""}` : "nenhum registrado" },
     ],
   };
 
@@ -206,9 +209,9 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   const positivos = cheios.length - negativos.length;
   if (positivos > 0 && positivos >= cheios.length * 0.75) acertos.push({ pilar: "ralos", texto: `Sobrou dinheiro em ${positivos} de ${cheios.length} meses.`, impacto: Math.max(sobra, 0) });
   if (varFixo !== null && varFixo <= -0.05) acertos.push({ pilar: "ralos", texto: `O custo fixo caiu ${pct(-varFixo)}: de ${fmtBRL(fixoIni)} para ${fmtBRL(fixoFim)} por mês.`, impacto: Math.max(0, -extraFixo(comFixo.map((m) => m.fixos))) });
-  if (varRenda !== null && varRenda >= 0.05) acertos.push({ pilar: "torneira", texto: `A renda cresceu ${pct(varRenda)} da primeira para a segunda metade dos meses.`, impacto: (mRenda!.segunda - mRenda!.primeira) * mRenda!.n });
+  if (varRenda !== null && varRenda >= 0.05) acertos.push({ pilar: "torneira", texto: `A renda cresceu ${pct(varRenda)} do começo para o fim do ano.`, impacto: (mRenda!.segunda - mRenda!.primeira) * mRenda!.n });
   if (mesesComAporte > 0 && mesesComAporte >= cheios.length / 2) acertos.push({ pilar: "automaticas", texto: `Fez aportes em ${mesesComAporte} de ${cheios.length} meses, somando ${fmtBRL(aportes)}.`, impacto: aportes });
-  if (mProv && mProv.primeira > 0 && mProv.segunda > mProv.primeira) acertos.push({ pilar: "automaticas", texto: `Os proventos recebidos cresceram entre a primeira e a segunda metade dos meses (total de ${fmtBRL(proventos)}).`, impacto: proventos });
+  if (mProv && mProv.primeira > 0 && mProv.segunda > mProv.primeira) acertos.push({ pilar: "automaticas", texto: `Os proventos recebidos cresceram do começo para o fim do ano (total de ${fmtBRL(proventos)}).`, impacto: proventos });
   if (varPat !== null && varPat > 0) acertos.push({ pilar: "automaticas", texto: `O patrimônio registrado cresceu ${fmtBRL(varPat)}.`, impacto: varPat });
   if (buracos === 0) acertos.push({ pilar: "buracos", texto: "Nenhum juro, multa, tarifa ou gasto acima do previsto foi registrado.", impacto: 0 });
 
@@ -217,30 +220,30 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   if (estouro > 0) gargalos.push({ pilar: "buracos", texto: `${fmtBRL(estouro)} gastos acima do previsto ao longo do ano.`, impacto: estouro });
   if (taxas > 0) gargalos.push({ pilar: "buracos", texto: `${fmtBRL(taxas)} em taxas nas movimentações de investimentos.`, impacto: taxas });
   if (varFixo !== null && varFixo >= 0.05) gargalos.push({ pilar: "ralos", texto: `O custo fixo subiu ${pct(varFixo)}: de ${fmtBRL(fixoIni)} para ${fmtBRL(fixoFim)} por mês${extraFixo(comFixo.map((m) => m.fixos)) > 0 ? ` (${fmtBRL(extraFixo(comFixo.map((m) => m.fixos)))} a mais no período)` : ""}.`, impacto: Math.max(0, extraFixo(comFixo.map((m) => m.fixos))) });
-  if (inflacao && mSaidas) gargalos.push({ pilar: "ralos", texto: `As saídas cresceram ${pct(cresceSaida!)} entre a primeira e a segunda metade dos meses, mais do que a renda: o padrão de vida subiu.`, impacto: (mSaidas.segunda - mSaidas.primeira) * mSaidas.n });
+  if (inflacao && mSaidas) gargalos.push({ pilar: "ralos", texto: `Os gastos cresceram ${pct(cresceSaida!)} do começo para o fim do ano, mais do que a renda.`, impacto: (mSaidas.segunda - mSaidas.primeira) * mSaidas.n });
   if (peso !== null && peso > 0.5) gargalos.push({ pilar: "ralos", texto: `Custos fixos e parcelas levaram ${pct(peso)} da renda (referência: até 50%).`, impacto: (peso - 0.5) * renda });
-  if (varRenda !== null && varRenda <= -0.1) gargalos.push({ pilar: "torneira", texto: `A renda caiu ${pct(-varRenda)} da primeira para a segunda metade dos meses.`, impacto: (mRenda!.primeira - mRenda!.segunda) * mRenda!.n });
-  if (concentracao !== null && concentracao >= 0.8 && fontes.length) gargalos.push({ pilar: "torneira", texto: `Dependência de uma torneira: "${fontes[0].nome}" é ${pct(concentracao)} da renda.`, impacto: 0 });
+  if (varRenda !== null && varRenda <= -0.1) gargalos.push({ pilar: "torneira", texto: `A renda caiu ${pct(-varRenda)} do começo para o fim do ano.`, impacto: (mRenda!.primeira - mRenda!.segunda) * mRenda!.n });
+  if (concentracao !== null && concentracao >= 0.8 && fontes.length) gargalos.push({ pilar: "torneira", texto: `Quase toda a renda vem de uma fonte só: "${fontes[0].nome}" (${pct(concentracao)}).`, impacto: 0 });
 
   // Plano de ação, um bloco por pilar.
   const plano: Record<PilarChave, string[]> = { buracos: [], ralos: [], torneira: [], automaticas: [] };
   vazamentos.slice(0, 3).forEach((v) => plano.buracos.push(`Rever "${v.nome}": ${fmtBRL(v.valor)} no ano.`));
   if (estouro > 0) plano.buracos.push(`Pôr um teto nos gastos variáveis: ${fmtBRL(estouro)} passaram do previsto no ano.`);
   if (assinaturas.length) plano.buracos.push(`Conferir se usa todas as assinaturas: ${assinaturas.map((a) => a.nome).join(", ")} somaram ${fmtBRL(totAss)}.`);
-  if (!plano.buracos.length) plano.buracos.push("Manter o registro de cada gasto e marcar o previsto de cada item, para que um vazamento apareça logo no mês em que surgir.");
-  if (categorias[0] && saidas > 0) plano.ralos.push(`Rever "${categorias[0].nome}", o maior gasto do ano (${pct(categorias[0].valor / saidas)} das saídas).`);
+  if (!plano.buracos.length) plano.buracos.push("Continuar registrando cada gasto com o valor previsto, para perceber logo um gasto fora do normal.");
+  if (categorias[0] && saidas > 0) plano.ralos.push(`Rever "${categorias[0].nome}", o maior gasto do ano (${pct(categorias[0].valor / saidas)} de tudo que foi gasto).`);
   if (varFixo !== null && varFixo >= 0.05) plano.ralos.push(`Trazer o custo fixo de volta para perto de ${fmtBRL(fixoIni)} por mês.`);
   if (peso !== null && peso > 0.5) plano.ralos.push(`Reduzir custos fixos e parcelas para até 50% da renda (hoje ${pct(peso)}); evitar parcelas novas até lá.`);
-  if (!plano.ralos.length) plano.ralos.push("O custo de vida ficou controlado: manter o custo fixo no nível atual quando a renda subir.");
+  if (!plano.ralos.length) plano.ralos.push("O custo de vida ficou sob controle: manter o custo fixo como está, mesmo se a renda subir.");
   if (concentracao !== null && concentracao >= 0.8 && fontes.length) plano.torneira.push(`Criar uma segunda fonte de renda: hoje "${fontes[0].nome}" responde por ${pct(concentracao)} do que entra.`);
-  if (varRenda !== null && varRenda <= -0.1) plano.torneira.push("Investigar a queda de renda na segunda metade dos meses e repor a fonte que diminuiu.");
-  if (cv !== null && cv > 0.3) plano.torneira.push("Com renda instável, guardar nos meses bons para cobrir os meses fracos.");
+  if (varRenda !== null && varRenda <= -0.1) plano.torneira.push("Investigar a queda de renda no fim do ano e repor a fonte que diminuiu.");
+  if (cv !== null && cv > 0.3) plano.torneira.push("Como a renda muda muito de um mês para outro, guardar nos meses bons para cobrir os meses fracos.");
   if (!plano.torneira.length && renda > 0) plano.torneira.push(`Manter a renda média de ${fmtBRL(rendaMedia)} por mês e buscar crescer acima do custo de vida.`);
   plano.automaticas.push(temInvest ? "Continuar registrando aportes, retiradas e proventos no Patrimônio, para acompanhar a evolução mês a mês." : "Registrar no Patrimônio o que já está guardado, para acompanhar a evolução mês a mês.");
 
   return {
     ...base,
-    nivel: { estado, texto: nivelTexto },
+    nivel: { estado, titulo: TITULO_NIVEL.pessoal[estado], texto: nivelTexto },
     pilares: [pBuracos, pRalos, pTorneira, pAuto],
     acertos: ordenar(acertos),
     gargalos: ordenar(gargalos),
@@ -292,7 +295,7 @@ export function analisarAnoEmpresarial(meses: BizMonthRecord[], ano: number): Re
   const totPrej = soma(prejuizo.map((p) => ({ valor: p.valor })));
   const buracos = totVaz + totPrej;
   const pBuracos: Pilar = {
-    chave: "buracos", titulo: PILAR_TITULO.buracos, pergunta: "Desperdícios e vazamentos",
+    chave: "buracos", titulo: PILAR_TITULO.empresarial.buracos, pergunta: "Juros, multas, tarifas e produtos vendidos com prejuízo",
     status: fatTotal > 0 && buracos > 0.05 * fatTotal ? "ruim" : buracos > 0 ? "atencao" : "bom",
     resumo: buracos > 0 ? `${fmtBRL(buracos)} saíram por juros, multas e tarifas ou por produtos vendidos abaixo do custo.` : "Nenhum juro, multa, tarifa ou produto com prejuízo foi registrado.",
     indicadores: [
@@ -310,12 +313,12 @@ export function analisarAnoEmpresarial(meses: BizMonthRecord[], ano: number): Re
   const peso = fatTotal > 0 ? fixosAno / fatTotal : null;
   const maioresContas = agrupar(cheios.flatMap((m) => m.pagarItens)).slice(0, 3);
   const pRalos: Pilar = {
-    chave: "ralos", titulo: PILAR_TITULO.ralos, pergunta: "Custos fixos e contas necessárias",
+    chave: "ralos", titulo: PILAR_TITULO.empresarial.ralos, pergunta: "Custos que se repetem todo mês",
     status: (peso !== null && peso > 0.6) ? "ruim" : (peso !== null && peso > 0.4) || (varFixo ?? 0) > 0.05 ? "atencao" : peso === null && !comFixo.length ? "sem-dados" : "bom",
     resumo: peso !== null ? `Os custos fixos do ano levaram ${pct(peso)} ${!usaProdutos ? "das entradas" : soProdutos ? "da receita dos produtos" : "da receita registrada"}.` : comFixo.length ? `Custo fixo de ${fmtBRL(fixoFim)} por mês, sem receita registrada para comparar.` : "Nenhum custo fixo registrado.",
     indicadores: [
       { rotulo: "Custo fixo mensal (primeiro → último mês)", valor: comFixo.length ? `${fmtBRL(fixoIni)} → ${fmtBRL(fixoFim)}${varFixo !== null ? ` (${varFixo >= 0 ? "+" : ""}${pct(varFixo)})` : ""}` : "—" },
-      { rotulo: "Custo fixo sobre a receita (referência: até 40%)", valor: peso === null ? "—" : pct(peso) },
+      { rotulo: "Parte da receita em custo fixo (referência: até 40%)", valor: peso === null ? "—" : pct(peso) },
       { rotulo: "Maiores contas a pagar do ano", valor: maioresContas.length ? maioresContas.map((c) => `${c.nome} ${fmtBRL(c.valor)}`).join(" · ") : "—" },
     ],
   };
@@ -329,13 +332,13 @@ export function analisarAnoEmpresarial(meses: BizMonthRecord[], ano: number): Re
   const fontes = usaProdutos ? agrupar(cheios.flatMap((m) => m.produtos.map((p) => ({ nome: p.nome, valor: p.receita })))) : [];
   const concentracao = receitaProdutosAno > 0 && fontes.length ? fontes[0].valor / receitaProdutosAno : null;
   const pTorneira: Pilar = {
-    chave: "torneira", titulo: PILAR_TITULO.torneira, pergunta: "Faturamento",
+    chave: "torneira", titulo: PILAR_TITULO.empresarial.torneira, pergunta: "Quanto a empresa vendeu",
     status: fatTotal <= 0 ? "sem-dados" : (varFat ?? 0) < -0.1 ? "ruim" : (concentracao ?? 0) >= 0.7 || (cv ?? 0) > 0.3 ? "atencao" : "bom",
-    resumo: fatTotal <= 0 ? "Nenhuma receita ou entrada registrada no ano." : `${!usaProdutos ? "Entradas registradas" : soProdutos ? "Receita dos produtos" : "Receita registrada"}: média de ${fmtBRL(media(faturamento.filter((f) => f > 0)))} por mês${varFat !== null ? `, ${varFat >= 0 ? "subindo" : "caindo"} ${pct(Math.abs(varFat))} entre a primeira e a segunda metade dos meses` : ""}.`,
+    resumo: fatTotal <= 0 ? "Nenhuma receita ou entrada registrada no ano." : `${!usaProdutos ? "Entradas registradas" : soProdutos ? "Receita dos produtos" : "Receita registrada"}: média de ${fmtBRL(media(faturamento.filter((f) => f > 0)))} por mês${varFat !== null ? `, ${varFat >= 0 ? "subindo" : "caindo"} ${pct(Math.abs(varFat))} do começo para o fim do ano` : ""}.`,
     indicadores: [
       { rotulo: !usaProdutos ? "Entradas registradas no ano" : soProdutos ? "Receita dos produtos no ano" : "Receita registrada no ano", valor: fmtBRL(fatTotal) },
-      { rotulo: "Variação entre as metades dos meses", valor: varFat === null ? "—" : `${varFat >= 0 ? "+" : ""}${pct(varFat)}` },
-      { rotulo: "Constância (oscilação mês a mês)", valor: cv === null ? "—" : cv <= 0.1 ? "estável" : cv <= 0.3 ? `oscila ${pct(cv)}` : `instável (${pct(cv)})` },
+      { rotulo: "Variação do começo para o fim do ano", valor: varFat === null ? "—" : `${varFat >= 0 ? "+" : ""}${pct(varFat)}` },
+      { rotulo: "Diferença de um mês para outro", valor: cv === null ? "—" : cv <= 0.1 ? "pequena" : cv <= 0.3 ? `média (${pct(cv)})` : `grande (${pct(cv)})` },
       { rotulo: "Produto que mais fatura", valor: concentracao === null ? (usaProdutos ? "—" : "cadastre os produtos para ver") : `${fontes[0].nome}: ${pct(concentracao)} da receita dos produtos` },
     ],
   };
@@ -346,7 +349,7 @@ export function analisarAnoEmpresarial(meses: BizMonthRecord[], ano: number): Re
   const reservaFim = comCaixa.length && fixoRef(fim) > 0 ? Math.max(0, fim.caixa) / fixoRef(fim) : null;
   const faixa = faixaReserva(reservaFim);
   const pAuto: Pilar = {
-    chave: "automaticas", titulo: PILAR_TITULO.automaticas, pergunta: "Reserva de caixa da empresa",
+    chave: "automaticas", titulo: PILAR_TITULO.empresarial.automaticas, pergunta: "Quantos meses o caixa cobre os custos fixos",
     status: faixa === null ? "sem-dados" : faixa === "saudavel" ? "bom" : faixa === "atencao" ? "atencao" : "ruim",
     resumo: faixa === null ? "Informe os custos fixos para medir quantos meses o caixa cobre." : `O caixa do fim do ano cobre ${reservaTexto(reservaFim!)} meses de custos fixos. A aba Empresarial não registra investimentos.`,
     indicadores: [
@@ -360,7 +363,7 @@ export function analisarAnoEmpresarial(meses: BizMonthRecord[], ano: number): Re
   const gargalos: Achado[] = [];
   if (varCaixa !== null && varCaixa > 0) acertos.push({ pilar: "automaticas", texto: `O dinheiro disponível cresceu ${fmtBRL(varCaixa)} de ${ini.label} para ${fim.label}.`, impacto: varCaixa });
   if (faixa === "saudavel") acertos.push({ pilar: "automaticas", texto: "A reserva de caixa cobre 4 meses ou mais de custos fixos.", impacto: fim.caixa });
-  if (varFat !== null && varFat >= 0.05) acertos.push({ pilar: "torneira", texto: `O faturamento cresceu ${pct(varFat)} entre a primeira e a segunda metade dos meses.`, impacto: (mFat!.segunda - mFat!.primeira) * mFat!.n });
+  if (varFat !== null && varFat >= 0.05) acertos.push({ pilar: "torneira", texto: `O faturamento cresceu ${pct(varFat)} do começo para o fim do ano.`, impacto: (mFat!.segunda - mFat!.primeira) * mFat!.n });
   if (varFixo !== null && varFixo <= -0.05) acertos.push({ pilar: "ralos", texto: `O custo fixo caiu ${pct(-varFixo)}: de ${fmtBRL(fixoIni)} para ${fmtBRL(fixoFim)} por mês.`, impacto: Math.max(0, -extraFixo(comFixo.map((m) => m.custosFixos))) });
   if (buracos === 0) acertos.push({ pilar: "buracos", texto: "Nenhum juro, multa, tarifa ou produto com prejuízo foi registrado.", impacto: 0 });
 
@@ -370,8 +373,8 @@ export function analisarAnoEmpresarial(meses: BizMonthRecord[], ano: number): Re
   if (totPrej > 0) gargalos.push({ pilar: "buracos", texto: `Produtos vendidos abaixo do custo: ${prejuizo.map((p) => p.nome).join(", ")} (${fmtBRL(totPrej)} de prejuízo).`, impacto: totPrej });
   if (varFixo !== null && varFixo >= 0.05) gargalos.push({ pilar: "ralos", texto: `O custo fixo subiu ${pct(varFixo)}: de ${fmtBRL(fixoIni)} para ${fmtBRL(fixoFim)} por mês.`, impacto: Math.max(0, extraFixo(comFixo.map((m) => m.custosFixos))) });
   if (peso !== null && peso > 0.4) gargalos.push({ pilar: "ralos", texto: `Os custos fixos levaram ${pct(peso)} ${!usaProdutos ? "das entradas" : soProdutos ? "da receita dos produtos" : "da receita registrada"} (referência: até 40%).`, impacto: (peso - 0.4) * fatTotal });
-  if (varFat !== null && varFat <= -0.1) gargalos.push({ pilar: "torneira", texto: `O faturamento caiu ${pct(-varFat)} da primeira para a segunda metade dos meses.`, impacto: (mFat!.primeira - mFat!.segunda) * mFat!.n });
-  if (concentracao !== null && concentracao >= 0.7) gargalos.push({ pilar: "torneira", texto: `Dependência de uma torneira: "${fontes[0].nome}" é ${pct(concentracao)} da receita dos produtos.`, impacto: 0 });
+  if (varFat !== null && varFat <= -0.1) gargalos.push({ pilar: "torneira", texto: `O faturamento caiu ${pct(-varFat)} do começo para o fim do ano.`, impacto: (mFat!.primeira - mFat!.segunda) * mFat!.n });
+  if (concentracao !== null && concentracao >= 0.7) gargalos.push({ pilar: "torneira", texto: `A maior parte das vendas vem de um produto só: "${fontes[0].nome}" (${pct(concentracao)}).`, impacto: 0 });
 
   const plano: Record<PilarChave, string[]> = { buracos: [], ralos: [], torneira: [], automaticas: [] };
   vazamentos.slice(0, 3).forEach((v) => plano.buracos.push(`Rever "${v.nome}": ${fmtBRL(v.valor)} no ano.`));
@@ -381,18 +384,18 @@ export function analisarAnoEmpresarial(meses: BizMonthRecord[], ano: number): Re
   if (maioresContas[0]) plano.ralos.push(`Rever "${maioresContas[0].nome}", a maior conta do ano (${fmtBRL(maioresContas[0].valor)}).`);
   if (varFixo !== null && varFixo >= 0.05) plano.ralos.push(`Trazer o custo fixo de volta para perto de ${fmtBRL(fixoIni)} por mês.`);
   if (peso !== null && peso > 0.4) plano.ralos.push(`Baixar o custo fixo para até 40% da receita (hoje ${pct(peso)}).`);
-  if (!plano.ralos.length) plano.ralos.push("Os custos estão controlados: só aumentar o custo fixo quando a receita sustentar.");
+  if (!plano.ralos.length) plano.ralos.push("Os custos estão sob controle: só aumentar o custo fixo quando a receita permitir.");
   if (concentracao !== null && concentracao >= 0.7) plano.torneira.push(`Reduzir a dependência de "${fontes[0].nome}": desenvolver outro produto ou serviço.`);
-  if (varFat !== null && varFat <= -0.1) plano.torneira.push("Investigar a queda de faturamento na segunda metade dos meses.");
+  if (varFat !== null && varFat <= -0.1) plano.torneira.push("Investigar a queda de faturamento no fim do ano.");
   if (!usaProdutos) plano.torneira.push("Cadastrar os produtos ou serviços com receita e custo, para saber qual dá mais resultado.");
-  if (!plano.torneira.length) plano.torneira.push("Manter a constância das vendas e acompanhar a margem de cada produto.");
+  if (!plano.torneira.length) plano.torneira.push("Manter o ritmo de vendas e acompanhar a margem de cada produto.");
   if (fixoRef(fim) > 0 && faixa !== null && faixa !== "saudavel") plano.automaticas.push(`Formar reserva de 4 meses de custos fixos: faltam ${fmtBRL(Math.max(0, 4 * fixoRef(fim) - Math.max(0, fim.caixa)))}.`);
   if (fixoRef(fim) <= 0) plano.automaticas.push("Informar o custo fixo mensal para medir a reserva de caixa.");
   plano.automaticas.push("Separar uma parte fixa de cada recebimento para a reserva da empresa, antes de novas despesas.");
 
   return {
     ...base,
-    nivel: { estado, texto: nivelTexto },
+    nivel: { estado, titulo: TITULO_NIVEL.empresarial[estado], texto: nivelTexto },
     pilares: [pBuracos, pRalos, pTorneira, pAuto],
     acertos: ordenar(acertos),
     gargalos: ordenar(gargalos),
@@ -412,6 +415,6 @@ function notasPadrao(cheios: number, total: number, ambiente: "pessoal" | "empre
 }
 
 function vazio(base: Pick<Relatorio, "ano" | "ambiente" | "mesesComDados" | "mesesNoAno">, motivo: string): Relatorio {
-  const pilares = (Object.keys(PILAR_TITULO) as PilarChave[]).map((chave) => ({ chave, titulo: PILAR_TITULO[chave], pergunta: "", status: "sem-dados" as Status, resumo: "Sem dados no ano.", indicadores: [] }));
-  return { ...base, nivel: { estado: "sem-dados", texto: motivo }, pilares, acertos: [], gargalos: [], plano: { buracos: [], ralos: [], torneira: [], automaticas: [] }, notas: notasPadrao(0, base.mesesNoAno, base.ambiente) };
+  const pilares = (Object.keys(PILAR_TITULO[base.ambiente]) as PilarChave[]).map((chave) => ({ chave, titulo: PILAR_TITULO[base.ambiente][chave], pergunta: "", status: "sem-dados" as Status, resumo: "Sem dados no ano.", indicadores: [] }));
+  return { ...base, nivel: { estado: "sem-dados", titulo: "Sem dados para analisar", texto: motivo }, pilares, acertos: [], gargalos: [], plano: { buracos: [], ralos: [], torneira: [], automaticas: [] }, notas: notasPadrao(0, base.mesesNoAno, base.ambiente) };
 }
