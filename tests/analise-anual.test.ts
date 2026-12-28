@@ -156,3 +156,11 @@ test('chave antiga "dezembro" (2026) é ordenada depois de "agosto"', () => {
   const r = analisarAnoPessoal([m('dezembro', 5000, 2000), m('agosto', 5000, 1000)], 2026);
   assert.ok(r.gargalos.some((g) => /de R\$\s1\.000,00 para R\$\s2\.000,00/.test(g.texto)));
 });
+
+test('empresarial: fonte de receita mudando no ano não gera queda falsa de faturamento', () => {
+  const rec = [{ id: 'r', descricao: 'Cliente', valor: 10000, prazo: 30 as const, recebido: true }];
+  const meses = Array.from({ length: 12 }, (_, i) => biz(i, { receber: rec, produtos: i >= 6 ? [{ id: 'a', nome: 'Kit', receitaBruta: 3000, custoDireto: 1000 }] : [] }));
+  const r = analisarAnoEmpresarial(meses, 2027);
+  assert.ok(!r.gargalos.some((g) => /faturamento caiu/.test(g.texto)));
+  assert.notEqual(r.pilares.find((p) => p.chave === 'torneira')!.status, 'ruim');
+});

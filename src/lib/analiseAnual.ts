@@ -216,7 +216,7 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   if (totVaz > 0) gargalos.push({ pilar: "buracos", texto: `${fmtBRL(totVaz)} em juros, multas e tarifas (${vazamentos.slice(0, 3).map((v) => v.nome).join(", ")}).`, impacto: totVaz });
   if (estouro > 0) gargalos.push({ pilar: "buracos", texto: `${fmtBRL(estouro)} gastos acima do previsto ao longo do ano.`, impacto: estouro });
   if (taxas > 0) gargalos.push({ pilar: "buracos", texto: `${fmtBRL(taxas)} em taxas nas movimentações de investimentos.`, impacto: taxas });
-  if (varFixo !== null && varFixo >= 0.05) gargalos.push({ pilar: "ralos", texto: `O custo fixo subiu ${pct(varFixo)}: de ${fmtBRL(fixoIni)} para ${fmtBRL(fixoFim)} por mês (${fmtBRL(Math.max(0, extraFixo(comFixo.map((m) => m.fixos))))} a mais no período).`, impacto: Math.max(0, extraFixo(comFixo.map((m) => m.fixos))) });
+  if (varFixo !== null && varFixo >= 0.05) gargalos.push({ pilar: "ralos", texto: `O custo fixo subiu ${pct(varFixo)}: de ${fmtBRL(fixoIni)} para ${fmtBRL(fixoFim)} por mês${extraFixo(comFixo.map((m) => m.fixos)) > 0 ? ` (${fmtBRL(extraFixo(comFixo.map((m) => m.fixos)))} a mais no período)` : ""}.`, impacto: Math.max(0, extraFixo(comFixo.map((m) => m.fixos))) });
   if (inflacao && mSaidas) gargalos.push({ pilar: "ralos", texto: `As saídas cresceram ${pct(cresceSaida!)} entre a primeira e a segunda metade dos meses, mais do que a renda: o padrão de vida subiu.`, impacto: (mSaidas.segunda - mSaidas.primeira) * mSaidas.n });
   if (peso !== null && peso > 0.5) gargalos.push({ pilar: "ralos", texto: `Custos fixos e parcelas levaram ${pct(peso)} da renda (referência: até 50%).`, impacto: (peso - 0.5) * renda });
   if (varRenda !== null && varRenda <= -0.1) gargalos.push({ pilar: "torneira", texto: `A renda caiu ${pct(-varRenda)} da primeira para a segunda metade dos meses.`, impacto: (mRenda!.primeira - mRenda!.segunda) * mRenda!.n });
@@ -321,9 +321,11 @@ export function analisarAnoEmpresarial(meses: BizMonthRecord[], ano: number): Re
   };
 
   // 3. Torneira principal.
-  const mFat = metades(faturamento);
+  // Se a fonte da receita muda no ano (entradas em uns meses, produtos em outros), a comparação entre as metades não vale.
+  const misto = usaProdutos && !soProdutos;
+  const mFat = misto ? null : metades(faturamento);
   const varFat = mFat ? variacao(mFat.primeira, mFat.segunda) : null;
-  const cv = coefVariacao(faturamento);
+  const cv = misto ? null : coefVariacao(faturamento);
   const fontes = usaProdutos ? agrupar(cheios.flatMap((m) => m.produtos.map((p) => ({ nome: p.nome, valor: p.receita })))) : [];
   const concentracao = receitaProdutosAno > 0 && fontes.length ? fontes[0].valor / receitaProdutosAno : null;
   const pTorneira: Pilar = {
