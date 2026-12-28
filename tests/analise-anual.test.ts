@@ -23,7 +23,7 @@ test('pessoal: nível sobe quando sobra dinheiro, e meses fora de ordem são ord
   const r = analisarAnoPessoal(meses, 2027);
   assert.equal(r.mesesComDados, 3);
   assert.equal(r.nivel.estado, 'subiu');
-  assert.match(r.nivel.texto, /Você ganhou R\$\s15\.000,00/);
+  assert.match(r.nivel.texto, /Você recebeu R\$\s15\.000,00/);
   assert.equal(r.nivel.titulo, 'Sobrou dinheiro no ano');
   assert.ok(r.acertos.some((a) => /Sobrou dinheiro em 3 de 3 meses/.test(a.texto)));
 });
@@ -174,4 +174,9 @@ test('texto simples: sem a metáfora do balde no que a pessoa lê', () => {
   assert.equal(e.nivel.titulo, 'O caixa da empresa diminuiu');
   assert.deepEqual(p.pilares.map((x) => x.titulo), ['Desperdícios', 'Custo de vida', 'Renda', 'Patrimônio']);
   assert.deepEqual(e.pilares.map((x) => x.titulo), ['Desperdícios', 'Custos fixos', 'Faturamento', 'Reserva de caixa']);
+});
+
+test('empresarial sem saldo informado: o resumo não fala de caixa', () => {
+  const r = analisarAnoEmpresarial([biz(0, { receber: [{ id: 'r', descricao: 'Cliente', valor: 5000, prazo: 7, recebido: true }], pagar: [{ id: 'p', descricao: 'Aluguel', valor: 2000, prazo: 7, pago: true }] })], 2027);
+  assert.equal(r.nivel.titulo, 'Entrou mais do que saiu');
 });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Droplets, CheckCircle2, AlertTriangle, ListChecks, ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
+import { ChevronDown, ChevronUp, CalendarCheck, CheckCircle2, AlertTriangle, ListChecks, ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
 import { fmtBRL } from "../lib/calc";
 import type { Relatorio, PilarChave, Status } from "../lib/analiseAnual";
 
@@ -7,7 +7,7 @@ import type { Relatorio, PilarChave, Status } from "../lib/analiseAnual";
 const STATUS: Record<Status, { rotulo: string; chip: string }> = {
   bom: { rotulo: "Bom", chip: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   atencao: { rotulo: "Atenção", chip: "bg-amber-50 text-amber-700 border-amber-200" },
-  ruim: { rotulo: "Gargalo", chip: "bg-rose-50 text-rose-700 border-rose-200" },
+  ruim: { rotulo: "Problema", chip: "bg-rose-50 text-rose-700 border-rose-200" },
   "sem-dados": { rotulo: "Sem dados", chip: "bg-slate-50 text-slate-600 border-slate-200" },
   registro: { rotulo: "Registros", chip: "bg-slate-50 text-slate-600 border-slate-200" },
 };
@@ -34,7 +34,7 @@ export default function AnaliseAnual({ relatorio }: { relatorio: () => Relatorio
         className="w-full flex items-center justify-between gap-3 p-3.5 text-left"
       >
         <span className="flex items-center gap-2">
-          <span className="bg-blue-800 rounded-md p-1.5"><Droplets className="h-4 w-4 text-blue-100" /></span>
+          <span className="bg-blue-800 rounded-md p-1.5"><CalendarCheck className="h-4 w-4 text-blue-100" /></span>
           <span>
             <span className="block text-sm font-bold text-slate-900">Análise do ano</span>
             <span className="block text-[11px] text-slate-500">Todos os meses do ano: o que deu certo, os principais gargalos e um plano de ação</span>
