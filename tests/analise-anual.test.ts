@@ -93,3 +93,66 @@ test('empresarial: produto vendido abaixo do custo aparece nos buracos', () => {
   const r = analisarAnoEmpresarial([biz(0, { contas: [{ id: 'c', label: 'PJ', saldo: 1000 }], produtos: [{ id: 'a', nome: 'Kit A', receitaBruta: 1000, custoDireto: 1300 }, { id: 'b', nome: 'Kit B', receitaBruta: 4000, custoDireto: 1000 }] })], 2027);
   assert.ok(r.gargalos.some((g) => /Kit A/.test(g.texto) && g.impacto === 300));
 });
+
+// Casos do parecer do Revisor de Código (T-0053).
+test('empresarial: mês só com conta a pagar não vira "caixa zerado"', () => {
+  const r = analisarAnoEmpresarial([
+    biz(0, { contas: [{ id: 'c', label: 'PJ', saldo: 20000 }], custosFixos: 5000 }),
+    biz(10, { contas: [{ id: 'c', label: 'PJ', saldo: 30000 }], custosFixos: 5000 }),
+    biz(11, { pagar: [{ id: 'p', descricao: 'Aluguel', valor: 2000, prazo: 7, pago: false }] }),
+  ], 2027);
+  assert.equal(r.nivel.estado, 'subiu');
+  assert.ok(r.acertos.some((a) => /cresceu R\$\s10\.000,00/.test(a.texto)));
+  assert.ok(!r.gargalos.some((g) => /reserva/.test(g.texto)));
+});
+
+test('empresarial: meses sem produtos usam as entradas, sem sumir com a receita', () => {
+  const rec = (v: number) => [{ id: 'r' + v, descricao: 'Cliente', valor: v, prazo: 30 as const, recebido: true }];
+  const r = analisarAnoEmpresarial([
+    biz(0, { receber: rec(30000) }), biz(1, { receber: rec(30000) }),
+    biz(2, { produtos: [{ id: 'a', nome: 'Serviço', receitaBruta: 18000, custoDireto: 5000 }] }),
+  ], 2027);
+  assert.ok(r.pilares.find((p) => p.chave === 'torneira')!.indicadores.some((i) => i.valor.includes('78.000,00')));
+});
+
+test('empresarial: caixa negativo não mostra reserva negativa', () => {
+  const r = analisarAnoEmpresarial([biz(0, { contas: [{ id: 'c', label: 'PJ', saldo: -1000 }], custosFixos: 5000 })], 2027);
+  assert.ok(!JSON.stringify(r).includes('-0,'));
+  assert.ok(r.gargalos.some((g) => /cobre só 0 meses/.test(g.texto)));
+});
+
+test('pessoal: aporte num mês sem renda nem gasto entra na conta', () => {
+  const movs = [{ id: 'd', date: '2027-03-01', kind: 'deposit', amount: 1500, fees: 0 }];
+  const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)] }), mes(2, { ...({ investmentMovements: movs } as object) })], 2027);
+  const auto = r.pilares.find((p) => p.chave === 'automaticas')!;
+  assert.equal(auto.status, 'registro');
+  assert.ok(auto.indicadores.some((i) => /1\.500,00/.test(i.valor)));
+});
+
+test('pessoal: juros acima do previsto não são contados duas vezes', () => {
+  const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)], saidasVariaveis: [item('Juros do cartão', 300, 100)] })], 2027);
+  assert.match(r.pilares.find((p) => p.chave === 'buracos')!.resumo, /R\$\s300,00 saíram/);
+});
+
+test('pessoal: sem renda, o pilar dos ralos fica sem dados', () => {
+  const r = analisarAnoPessoal([mes(0, { saidasFixos: [item('Aluguel', 1000)] })], 2027);
+  assert.equal(r.pilares.find((p) => p.chave === 'ralos')!.status, 'sem-dados');
+});
+
+test('pessoal: custo fixo que sobe só em dezembro não vira 12 meses de impacto', () => {
+  const meses = Array.from({ length: 12 }, (_, i) => mes(i, { entradas: [item('Salário', 5000)], saidasFixos: [item('Aluguel', i === 11 ? 1600 : 1000)] }));
+  const g = analisarAnoPessoal(meses, 2027).gargalos.find((x) => /custo fixo subiu/.test(x.texto))!;
+  assert.equal(g.impacto, 600);
+});
+
+test('pessoal: mês futuro só com parcela projetada não conta como registrado', () => {
+  const projetada = { ...item('Notebook', 0, 450), installmentGenerated: true };
+  const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)] }), mes(5, { parcelamentos: [projetada] })], 2027);
+  assert.equal(r.mesesComDados, 1);
+});
+
+test('chave antiga "dezembro" (2026) é ordenada depois de "agosto"', () => {
+  const m = (k: string, renda: number, fixo: number): MonthRecord => ({ id: k, month_key: k, label: k, year: 2026, active: true, data: { ...emptyMonthData(), entradas: [item('Salário', renda)], saidasFixos: [item('Aluguel', fixo)] } });
+  const r = analisarAnoPessoal([m('dezembro', 5000, 2000), m('agosto', 5000, 1000)], 2026);
+  assert.ok(r.gargalos.some((g) => /de R\$\s1\.000,00 para R\$\s2\.000,00/.test(g.texto)));
+});
