@@ -34,6 +34,7 @@ import { ambienteLiberado, LINK_PLANOS_EMPRESARIAL, type Subscription } from "./
 import { comExemplo, contaSemLancamentos } from "./lib/exemplo";
 import { csvDoMes, csvDoMesEmpresa } from "./lib/exportar";
 import MesFerramentas from "./components/MesFerramentas";
+import { openExternal } from "./mobile/platform";
 
 type Env = "pessoal" | "empresarial";
 type Modal = null | "actions" | "data" | "search" | "notifications" | "plano-empresarial";
@@ -79,7 +80,11 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   const [exemplo, setExemplo] = useState(false);
   const chaveBoasVindas = "valorum-boas-vindas-" + user.user_id;
   const [boasVindasFechada, setBoasVindasFechada] = useState(() => { try { return localStorage.getItem(chaveBoasVindas) === "ok"; } catch { return false; } });
-  const fecharBoasVindas = () => { try { localStorage.setItem(chaveBoasVindas, "ok"); } catch { /* vale nesta visita */ } setBoasVindasFechada(true); setExemplo(false); };
+  const AVISO_EXEMPLO = "Você está vendo dados de exemplo: nada é salvo. Saia do exemplo para registrar os seus.";
+  // Guarda única: enquanto o exemplo estiver ligado, nenhuma gravação sai (pessoal, empresarial, calendário, dados).
+  const noExemplo = () => { if (exemplo) { setToast(AVISO_EXEMPLO); return true; } return false; };
+  const sairDoExemplo = () => { setExemplo(false); if (state.error === AVISO_EXEMPLO) state.setError(""); };
+  const fecharBoasVindas = () => { try { localStorage.setItem(chaveBoasVindas, "ok"); } catch { /* vale nesta visita */ } setBoasVindasFechada(true); sairDoExemplo(); };
 
   const slots = calendarSlots(state.entries.map((e) => e.row.month_key));
   const find = (table: string, key: string) => state.entries.find((e) => e.table === table && e.row.month_key === key)?.row;
@@ -109,7 +114,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
   // Grava um mês pessoal recusando conflito pendente e falha de gravação (mensagens da produção).
   // draft: edição direta na tela (cada tecla) aparece antes de gravar; os formulários passam false e esperam a gravação.
   const saveMonth = async (key: string, data: MonthData, draft = true) => {
-    if (exemplo) throw Error("Você está vendo dados de exemplo: nada é salvo. Saia do exemplo para registrar os seus.");
+    if (exemplo) throw Error(AVISO_EXEMPLO);
     const month = allMonths.find((m) => m.month_key === key);
     if (!month) throw Error("Crie o calendário deste mês antes de salvar.");
     if (data.creditCards !== undefined) validateCards(data.creditCards);
@@ -118,12 +123,13 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
     if (!(await state.save("months", { month_key: key, label: month.label, year: month.year, active: month.active, data }, draft))) throw Error("A alteração não foi salva. Confira o painel de dados.");
   };
   const handleDataChange = (key: string, data: MonthData) => { saveMonth(key, data).catch((e: Error) => state.setError(e.message)); };
-  const handleChecklistChange = (key: string, c: ChecklistState) => { if (exemplo) { setToast("Você está vendo dados de exemplo: nada é salvo. Saia do exemplo para registrar os seus."); return; } void state.save("checklist_state", { month_key: key, paid_self_first: c.paid_self_first, lived_three_steps_below: c.lived_three_steps_below, reinvested_dividends: c.reinvested_dividends }); };
-  const handleBizDataChange = (key: string, data: BizMonthData) => { const m = allBizMonths.find((x) => x.month_key === key)!; void state.save("biz_months", { month_key: key, label: m.label, year: m.year, data }); };
-  const handleBizKpisChange = (key: string, kpis: BizKpis) => { void state.save("biz_kpis", { month_key: key, kpis }); };
+  const handleChecklistChange = (key: string, c: ChecklistState) => { if (noExemplo()) return; void state.save("checklist_state", { month_key: key, paid_self_first: c.paid_self_first, lived_three_steps_below: c.lived_three_steps_below, reinvested_dividends: c.reinvested_dividends }); };
+  const handleBizDataChange = (key: string, data: BizMonthData) => { if (noExemplo()) return; const m = allBizMonths.find((x) => x.month_key === key)!; void state.save("biz_months", { month_key: key, label: m.label, year: m.year, data }); };
+  const handleBizKpisChange = (key: string, kpis: BizKpis) => { if (noExemplo()) return; void state.save("biz_kpis", { month_key: key, kpis }); };
 
   const changeYear = (value: number) => { setYear(value); setSelected(""); setView("dashboard"); setBizView("biz_dashboard"); };
   const addYear = async () => {
+    if (noExemplo()) return;
     setCreating(true);
     try { await createCalendar(nextYear); await state.refresh(); changeYear(nextYear); state.setError(""); }
     catch { state.setError("Não foi possível criar o calendário. Tente novamente."); }
@@ -281,7 +287,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
             </div>
           </div>
           <div className="v-context-actions">
-            <button disabled={creating} onClick={() => void addYear()}><Plus size={15} />{creating ? "Criando…" : `Criar calendário de ${nextYear}`}</button>
+            <button disabled={creating || exemplo} title={exemplo ? AVISO_EXEMPLO : undefined} onClick={() => void addYear()}><Plus size={15} />{creating ? "Criando…" : `Criar calendário de ${nextYear}`}</button>
             <button onClick={() => setModal("data")}><Settings2 size={15} />Dados e sincronização</button>
             {onSecurity && <button onClick={onSecurity}><ShieldCheck size={15} />Segurança</button>}
             {onAdmin && <button onClick={onAdmin}>Convites e cadastros</button>}
@@ -292,7 +298,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
             {exemplo ? (
               <>
                 <p><b>Você está vendo dados de exemplo.</b> Os valores são fictícios e nada é salvo. Seus dados continuam como estavam.</p>
-                <div><button className="v-pill" onClick={() => setExemplo(false)}>Sair do exemplo</button></div>
+                <div><button className="v-pill" onClick={sairDoExemplo}>Sair do exemplo</button></div>
               </>
             ) : (
               <>
@@ -408,9 +414,9 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
       {modal === "plano-empresarial" && (
         <Dialog title="Ambiente Empresarial" onClose={() => setModal(null)}>
           <p>O ambiente Empresarial faz parte do plano Empresarial, que inclui também o ambiente Pessoal.</p>
-          <p>Seu plano atual dá acesso só ao ambiente Pessoal.</p>
+          <p>Para usar o Empresarial, é preciso um plano Empresarial ativo.</p>
           <div className="v-command-results">
-            <a href={LINK_PLANOS_EMPRESARIAL}>Ver os planos <ArrowRight size={17} /></a>
+            <button onClick={() => void openExternal(LINK_PLANOS_EMPRESARIAL).catch(() => undefined)}>Ver os planos <ArrowRight size={17} /></button>
             <button onClick={() => setModal(null)}>Continuar no Pessoal <X size={17} /></button>
           </div>
         </Dialog>
@@ -425,7 +431,7 @@ export default function App({ username, onLock, onSecurity, onAdmin }: Props = {
           </div>
         </Dialog>
       )}
-      {modal === "data" && <Dialog title="Dados e sincronização" onClose={() => setModal(null)}><OfflinePanel state={state} /></Dialog>}
+      {modal === "data" && <Dialog title="Dados e sincronização" onClose={() => setModal(null)}>{exemplo ? <p>{AVISO_EXEMPLO}</p> : <OfflinePanel state={state} />}</Dialog>}
       {modal === "search" && (
         <Dialog title="Buscar na Valorum" onClose={() => setModal(null)}>
           <div className="v-command-input">

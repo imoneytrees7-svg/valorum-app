@@ -3,8 +3,11 @@
 import type { MonthData } from "./types";
 import type { BizMonthData } from "./bizTypes";
 
+// Texto que começa com = + - @, tab ou CR seria lido como fórmula pelo Excel. A descrição pode vir de
+// terceiros (nome de quem manda um Pix), então esse texto ganha um apóstrofo na frente e vira texto comum.
+export const semFormula = (s: string) => (/^[=+\-@\t\r]/.test(s) ? "'" + s : s);
 const celula = (v: string | number) => {
-  const s = typeof v === "number" ? v.toFixed(2).replace(".", ",") : v;
+  const s = typeof v === "number" ? v.toFixed(2).replace(".", ",") : semFormula(v);
   return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 /** Separador ";" e vírgula decimal, como o Excel em português espera. Começa com BOM para manter os acentos. */

@@ -55,4 +55,4 @@ export function ambienteLiberado(
 }
 
 /** Endereço da página de planos já na aba certa. */
-export const LINK_PLANOS_EMPRESARIAL = "/planos?tab=empresarial";
+export const LINK_PLANOS_EMPRESARIAL = "https://www.valorumdash.com.br/planos?tab=empresarial";

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lerValor, lerData, lerCsv, lerOfx, lerExtrato, doMes, aplicarNoMes, semRepetidas } from '../src/lib/extrato';
-import { csvDoMes, csvDoMesEmpresa, nomeArquivo } from '../src/lib/exportar';
+import { lerValor, lerData, lerCsv, lerOfx, lerExtrato, doMes, aplicarNoMes, semRepetidas, decodificar } from '../src/lib/extrato';
+import { csvDoMes, csvDoMesEmpresa, nomeArquivo, paraCsv } from '../src/lib/exportar';
 import { contaSemLancamentos, comExemplo, mesDeExemplo } from '../src/lib/exemplo';
 import { emptyMonthData, type MonthRecord } from '../src/lib/types';
 import { emptyBizMonthData } from '../src/lib/bizTypes';
@@ -95,4 +95,45 @@ test('importar o mesmo extrato de novo não duplica', () => {
   const r = semRepetidas(d, [...t, { data: '2026-12-03', descricao: 'Mercado', valor: -50 }]);
   assert.equal(r.repetidas, 2);
   assert.equal(r.novas.length, 1);
+});
+
+// Ajustes do parecer da T-0059.
+test('planilha neutraliza fórmulas vindas do extrato', () => {
+  const csv = paraCsv([['=HYPERLINK("http://x")', '+1', '-2', '@SUM(A1)', '\tx', 'Normal']]);
+  assert.ok(csv.includes(`"'=HYPERLINK(""http://x"")";'+1;'-2;'@SUM(A1);'\tx;Normal`));
+  assert.ok(paraCsv([[-50]]).includes('-50,00'), 'números negativos continuam números');
+});
+
+test('linhas de saldo não viram lançamento', () => {
+  const r = lerCsv('Data;Lançamento;Valor\n01/12/2026;Saldo Anterior;5000,00\n02/12/2026;Pix recebido;100,00\n31/12/2026;S A L D O;5100,00');
+  assert.equal(r.transacoes.length, 1);
+  assert.equal(r.ignoradas, 2);
+});
+
+test('coluna D/C define o sinal', () => {
+  const r = lerCsv('Data;Histórico;Valor;D/C\n05/12/2026;Mercado;150,00;D\n06/12/2026;Salário;3000,00;C');
+  assert.deepEqual(r.transacoes.map((t) => t.valor), [-150, 3000]);
+});
+
+test('descrição não é a coluna "Data Lançamento"', () => {
+  const r = lerCsv('Data Lançamento;Histórico;Valor\n05/12/2026;Farmácia;-30,00');
+  assert.equal(r.transacoes[0].descricao, 'Farmácia');
+});
+
+test('OFX com milhar e vírgula decimal', () => {
+  const r = lerOfx('<OFX><STMTTRN><DTPOSTED>20261205<TRNAMT>-1.234,56<MEMO>Aluguel</STMTTRN>');
+  assert.equal(r.transacoes[0].valor, -1234.56);
+});
+
+test('data impossível e milhar sem decimal', () => {
+  assert.equal(lerData('31/02/2026'), null);
+  assert.equal(lerData('29/02/2028'), '2028-02-29');
+  assert.equal(lerValor('1.234'), 1234);
+  assert.equal(lerValor('1.5'), 1.5);
+});
+
+test('extrato em Windows-1252 mantém os acentos', () => {
+  const bytes = new Uint8Array([0x46, 0x61, 0x72, 0x6d, 0xe1, 0x63, 0x69, 0x61]); // "Farmácia" em Windows-1252
+  assert.equal(decodificar(bytes.buffer), 'Farmácia');
+  assert.equal(decodificar(new TextEncoder().encode('Pão').buffer), 'Pão');
 });

@@ -27,7 +27,7 @@ export function lerValor(bruto: string): number | null {
   const ultVirgula = s.lastIndexOf(","), ultPonto = s.lastIndexOf(".");
   if (ultVirgula > ultPonto) s = s.replace(/\./g, "").replace(",", ".");
   else if (ultPonto > ultVirgula && ultVirgula >= 0) s = s.replace(/,/g, "");
-  else if (ultVirgula < 0 && (s.match(/\./g) ?? []).length > 1) s = s.replace(/\./g, "");
+  else if (ultVirgula < 0 && ((s.match(/\./g) ?? []).length > 1 || /^\d{1,3}\.\d{3}$/.test(s))) s = s.replace(/\./g, "");
   const n = Number(s);
   if (!Number.isFinite(n)) return null;
   return Math.round((negativo ? -n : n) * 100) / 100;
@@ -42,7 +42,7 @@ export function lerData(bruto: string): string | null {
   else if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) { a = +m[1]; mes = +m[2]; d = +m[3]; }
   else if ((m = /^(\d{4})(\d{2})(\d{2})/.exec(s))) { a = +m[1]; mes = +m[2]; d = +m[3]; }
   else return null;
-  if (mes < 1 || mes > 12 || d < 1 || d > 31) return null;
+  if (mes < 1 || mes > 12 || d < 1 || d > new Date(Date.UTC(a, mes, 0)).getUTCDate()) return null;
   return `${a}-${String(mes).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
@@ -58,22 +58,37 @@ function dividirCsv(linha: string, sep: string): string[] {
   return out.map((x) => x.trim());
 }
 
+/** Linhas de saldo do extrato não são lançamentos (ex.: "Saldo Anterior", "S A L D O"). */
+export const ehSaldo = (descricao: string) => /^saldo\b|^s a l d o\b|saldo (anterior|do dia|final|atual|disponivel|disponível)/i.test(descricao.trim());
+
+/** Coluna D/C: "D" ou "débito" deixa o valor negativo; "C" ou "crédito" deixa positivo. */
+function aplicarSinal(valor: number, marca: string): number {
+  const m = marca.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/^(d|deb|debito|saida)$/.test(m)) return -Math.abs(valor);
+  if (/^(c|cred|credito|entrada)$/.test(m)) return Math.abs(valor);
+  return valor;
+}
+
 /** CSV de banco: procura as colunas de data, descrição e valor pelo cabeçalho; sem cabeçalho, usa data;descrição;valor. */
 export function lerCsv(texto: string): LeituraExtrato {
   const linhas = texto.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
   if (!linhas.length) return { transacoes: [], ignoradas: 0 };
   const sep = [";", "\t", ","].sort((x, y) => linhas[0].split(y).length - linhas[0].split(x).length)[0];
   const cab = dividirCsv(linhas[0], sep).map((c) => c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
-  const achar = (...nomes: string[]) => cab.findIndex((c) => nomes.some((n) => c.includes(n)));
-  let iData = achar("data", "date"), iDesc = achar("descri", "historico", "lancamento", "memo", "titulo"), iValor = achar("valor", "amount", "quantia");
+  const achar = (nomes: string[], fora: number[] = []) => cab.findIndex((c, i) => !fora.includes(i) && nomes.some((n) => c.includes(n)));
+  let iData = achar(["data", "date"]), iValor = achar(["valor", "amount", "quantia"], [iData]);
+  // A descrição não pode ser a coluna da data ("Data Lançamento") nem a do valor.
+  let iDesc = achar(["descri", "historico", "memo", "titulo", "lancamento", "estabelecimento"], [iData, iValor]);
+  const iSinal = achar(["d/c", "c/d", "debito/credito", "credito/debito", "natureza", "tipo"], [iData, iValor, iDesc]);
   const temCabecalho = iData >= 0 && iValor >= 0;
   if (!temCabecalho) { iData = 0; iDesc = 1; iValor = 2; }
   const transacoes: Transacao[] = []; let ignoradas = 0;
   for (const linha of linhas.slice(temCabecalho ? 1 : 0)) {
     const col = dividirCsv(linha, sep);
-    const data = lerData(col[iData] ?? ""), valor = lerValor(col[iValor] ?? "");
+    const data = lerData(col[iData] ?? ""), bruto = lerValor(col[iValor] ?? "");
     const descricao = limpar(iDesc >= 0 ? col[iDesc] ?? "" : "");
-    if (!data || valor === null || valor === 0) { ignoradas++; continue; }
+    if (!data || bruto === null || bruto === 0 || ehSaldo(descricao)) { ignoradas++; continue; }
+    const valor = iSinal >= 0 ? aplicarSinal(bruto, col[iSinal] ?? "") : bruto;
     transacoes.push({ data, descricao: descricao || "Sem descrição", valor });
   }
   return { transacoes, ignoradas };
@@ -86,12 +101,18 @@ export function lerOfx(texto: string): LeituraExtrato {
   const transacoes: Transacao[] = []; let ignoradas = 0;
   for (const bloco of blocos) {
     const b = bloco.split(/<\/STMTTRN>/i)[0];
-    const data = lerData(campo(b, "DTPOSTED")), valor = lerValor(campo(b, "TRNAMT").replace(",", "."));
+    const data = lerData(campo(b, "DTPOSTED")), valor = lerValor(campo(b, "TRNAMT"));
     const descricao = limpar(campo(b, "MEMO") || campo(b, "NAME"));
-    if (!data || valor === null || valor === 0) { ignoradas++; continue; }
+    if (!data || valor === null || valor === 0 || ehSaldo(descricao)) { ignoradas++; continue; }
     transacoes.push({ data, descricao: descricao || "Sem descrição", valor });
   }
   return { transacoes, ignoradas };
+}
+
+/** Extratos de banco costumam vir em Windows-1252. Tenta UTF-8 estrito e, se falhar, Windows-1252. */
+export function decodificar(bytes: ArrayBuffer): string {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { return new TextDecoder("windows-1252").decode(bytes); }
 }
 
 export function lerExtrato(nomeArquivo: string, texto: string): LeituraExtrato {
