@@ -25,20 +25,25 @@ export function computeBizSummary(data: BizMonthData, kpis: BizKpis): BizSummary
   const fluxo15 = receber15 - pagar15;
   const fluxo30 = receber30 - pagar30;
 
+  const receberRecebido = data.receber.filter((r) => r.recebido).reduce((s, i) => s + (i.valor || 0), 0);
+
   const burnRate = data.custosFixos || 0;
   const mesesSobrevida = burnRate > 0 ? saldoDisponivel / burnRate : 0;
+  const reserva = faixaReserva(burnRate > 0 ? mesesSobrevida : null);
 
-  const atrasados = data.receber.filter((r) => !r.recebido && r.prazo <= 7);
-  const inadimplenciaValor = atrasados.reduce((s, r) => s + (r.valor || 0), 0);
-  const inadimplenciaPct = receberTotal > 0 ? (inadimplenciaValor / receberTotal) * 100 : 0;
-
-  const ltvCacRatio = kpis.cac > 0 ? kpis.ltv / kpis.cac : 0;
-  const roasIntegrado = kpis.roas * (kpis.margemContribuicao / 100);
-  const margemPct = kpis.margemContribuicao;
+  // Inadimplência não é calculada: as contas a receber têm prazo (7, 15, 30 dias), mas não data de vencimento,
+  // então o app não tem como saber o que está atrasado.
 
   const totalReceitaBruta = data.produtos.reduce((s, p) => s + (p.receitaBruta || 0), 0);
   const totalCustoDireto = data.produtos.reduce((s, p) => s + (p.custoDireto || 0), 0);
   const margemTotal = totalReceitaBruta - totalCustoDireto;
+
+  // Uma só margem: a calculada pelos produtos; a digitada nos parâmetros só vale quando não há receita de produtos.
+  const margemOrigem: "produtos" | "informada" = totalReceitaBruta > 0 ? "produtos" : "informada";
+  const margemPct = margemOrigem === "produtos" ? (margemTotal / totalReceitaBruta) * 100 : kpis.margemContribuicao;
+
+  const ltvCacRatio = kpis.cac > 0 ? kpis.ltv / kpis.cac : 0;
+  const roasIntegrado = kpis.roas * (margemPct / 100);
 
   return {
     saldoDisponivel,
@@ -55,10 +60,11 @@ export function computeBizSummary(data: BizMonthData, kpis: BizKpis): BizSummary
     fluxo7,
     fluxo15,
     fluxo30,
+    receberRecebido,
     burnRate,
     mesesSobrevida,
-    inadimplenciaPct,
-    inadimplenciaValor,
+    reserva,
+    margemOrigem,
     ltvCacRatio,
     roasIntegrado,
     margemPct,
@@ -91,26 +97,40 @@ export function farolDespesa(value: number, limite: number): "green" | "yellow" 
   return "red";
 }
 
+// Simulador: compara um cenário de verba e custo por cliente com o de hoje. Usa o LTV (o que o cliente deixa
+// ao longo do tempo), então o resultado é ao longo da vida dos clientes, não dos próximos 60 dias.
 export function simulateScenario(
   kpis: BizKpis,
-  _summary: BizSummary,
+  summary: BizSummary,
   aumentoVerbaPct: number,
-  aumentoCpaPct: number,
-): { impactoCaixa60d: number; novoRoas: number; novoCac: number; novasVendas: number; projecaoReceita: number } {
-  const novaVerba = kpis.verbaAnuncios * (1 + aumentoVerbaPct / 100);
-  const novoCac = kpis.cac * (1 + aumentoCpaPct / 100);
-  const novasVendas = novoCac > 0 ? novaVerba / novoCac : 0;
-  const projecaoReceita = novasVendas * kpis.ltv;
-  const impactoCaixa60d = projecaoReceita * (kpis.margemContribuicao / 100) - novaVerba;
-  const novoRoas = novaVerba > 0 ? projecaoReceita / novaVerba : 0;
-
-  return {
-    impactoCaixa60d,
-    novoRoas,
-    novoCac,
-    novasVendas,
-    projecaoReceita,
+  aumentoCacPct: number,
+): { variacaoResultado: number; resultadoAtual: number; resultadoSimulado: number; novoRoas: number; novoCac: number; novasVendas: number; projecaoReceita: number } {
+  const margem = summary.margemPct / 100;
+  const resultado = (verba: number, cac: number) => {
+    const vendas = cac > 0 ? verba / cac : 0;
+    const receita = vendas * kpis.ltv;
+    return { vendas, receita, resultado: receita * margem - verba };
   };
+  const atual = resultado(kpis.verbaAnuncios, kpis.cac);
+  const novaVerba = kpis.verbaAnuncios * (1 + aumentoVerbaPct / 100);
+  const novoCac = kpis.cac * (1 + aumentoCacPct / 100);
+  const sim = resultado(novaVerba, novoCac);
+  return {
+    variacaoResultado: sim.resultado - atual.resultado,
+    resultadoAtual: atual.resultado,
+    resultadoSimulado: sim.resultado,
+    novoRoas: novaVerba > 0 ? sim.receita / novaVerba : 0,
+    novoCac,
+    novasVendas: sim.vendas,
+    projecaoReceita: sim.receita,
+  };
+}
+
+export type FaixaReserva = "critica" | "atencao" | "saudavel";
+// Um só critério de reserva em todo o app: menos de 2 meses de custos fixos é baixa, de 2 a 4 é atenção, 4 ou mais é confortável.
+export function faixaReserva(meses: number | null): FaixaReserva | null {
+  if (meses === null) return null;
+  return meses < 2 ? "critica" : meses < 4 ? "atencao" : "saudavel";
 }
 
 // Resumo do modo simples: só o que responde "quanto tenho, quanto entra, quanto sai e quanto vai sobrar".
@@ -148,6 +168,6 @@ export function computeBizSimples(data: BizMonthData): BizSimples {
     pagar7: soma(pagarAbertos.filter((p) => p.prazo === 7)),
     custosFixos,
     mesesReserva,
-    reserva: mesesReserva === null ? null : mesesReserva < 2 ? "critica" : mesesReserva < 4 ? "atencao" : "saudavel",
+    reserva: faixaReserva(mesesReserva),
   };
 }

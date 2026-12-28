@@ -38,14 +38,14 @@ function Farol({
 
 export default function AlertFarois({ kpis, summary }: Props) {
   const farolFat = farolStatus(summary.totalReceitaBruta, kpis.faturamentoMeta, 15);
-  const totalDespesas = summary.pagarDevido + summary.burnRate;
+  // Despesas do mês = contas a pagar do mês (pagas e em aberto). O custo fixo não é somado de novo,
+  // porque normalmente já está entre as contas a pagar (aluguel, salários etc.).
+  const totalDespesas = summary.pagarTotal;
   const farolDesp = farolDespesa(totalDespesas, kpis.limiteDespesa);
   const farolSobrevida =
-    summary.mesesSobrevida >= 4 ? "green" : summary.mesesSobrevida >= 2 ? "yellow" : "red";
+    summary.reserva === "saudavel" ? "green" : summary.reserva === "atencao" ? "yellow" : "red";
   const farolLtvCac =
     summary.ltvCacRatio >= 3 ? "green" : summary.ltvCacRatio >= 1.5 ? "yellow" : "red";
-  const farolInad =
-    summary.inadimplenciaPct <= 5 ? "green" : summary.inadimplenciaPct <= 15 ? "yellow" : "red";
   const farolCiclo =
     kpis.cicloCaixaDias <= 30 ? "green" : kpis.cicloCaixaDias <= 60 ? "yellow" : "red";
 
@@ -58,27 +58,22 @@ export default function AlertFarois({ kpis, summary }: Props) {
         <Farol
           label="Faturamento"
           status={farolFat}
-          detail={`Realizado ${fmtBRL(summary.totalReceitaBruta)} · Meta ${fmtBRL(kpis.faturamentoMeta)}`}
+          detail={`Receita dos produtos ${fmtBRL(summary.totalReceitaBruta)} · Meta ${fmtBRL(kpis.faturamentoMeta)}`}
         />
         <Farol
           label="Despesas"
           status={farolDesp}
-          detail={`Total ${fmtBRL(totalDespesas)} · Limite ${fmtBRL(kpis.limiteDespesa)}`}
+          detail={`Contas do mês ${fmtBRL(totalDespesas)} · Limite ${fmtBRL(kpis.limiteDespesa)}`}
         />
         <Farol
-          label="Reserva de Sobrevida"
+          label="Reserva para custos fixos"
           status={farolSobrevida as "green" | "yellow" | "red"}
-          detail={`${fmtNum(summary.mesesSobrevida, 1)} meses · Meta 4+ meses`}
+          detail={summary.reserva ? `${fmtNum(summary.mesesSobrevida, 1)} meses · Meta 4+ meses` : "Informe o custo fixo mensal"}
         />
         <Farol
           label="LTV / CAC"
           status={farolLtvCac as "green" | "yellow" | "red"}
           detail={`Razão ${fmtNum(summary.ltvCacRatio, 1)}x · Meta 3x+`}
-        />
-        <Farol
-          label="Inadimplência"
-          status={farolInad as "green" | "yellow" | "red"}
-          detail={`${fmtNum(summary.inadimplenciaPct, 1)}% em atraso · Meta < 5%`}
         />
         <Farol
           label="Ciclo de Caixa"

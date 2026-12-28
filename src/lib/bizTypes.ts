@@ -72,10 +72,13 @@ export interface BizSummary {
   fluxo7: number;
   fluxo15: number;
   fluxo30: number;
+  receberRecebido: number;
   burnRate: number;
   mesesSobrevida: number;
-  inadimplenciaPct: number;
-  inadimplenciaValor: number;
+  /** null quando não há custo fixo informado. */
+  reserva: "critica" | "atencao" | "saudavel" | null;
+  /** De onde vem margemPct: dos produtos cadastrados ou do campo digitado (só quando não há receita de produtos). */
+  margemOrigem: "produtos" | "informada";
   ltvCacRatio: number;
   roasIntegrado: number;
   margemPct: number;

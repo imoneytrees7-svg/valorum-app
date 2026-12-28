@@ -7,8 +7,9 @@ interface Props {
 }
 
 export default function BurnRateCard({ summary }: Props) {
-  const risco = summary.mesesSobrevida < 2;
-  const atencao = summary.mesesSobrevida >= 2 && summary.mesesSobrevida < 4;
+  const semCusto = summary.reserva === null;
+  const risco = summary.reserva === "critica";
+  const atencao = summary.reserva === "atencao";
 
   return (
     <div className="bg-white rounded-lg border border-slate-700/20 p-4 shadow-xs">
@@ -16,7 +17,7 @@ export default function BurnRateCard({ summary }: Props) {
         <div className="p-1.5 bg-slate-800 rounded-md">
           <Flame className="h-4 w-4 text-orange-400" />
         </div>
-        <h3 className="text-xs font-bold uppercase tracking-tight text-slate-900">Burn Rate & Sobrevida</h3>
+        <h3 className="text-xs font-bold uppercase tracking-tight text-slate-900">Custo Fixo & Reserva</h3>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -27,12 +28,12 @@ export default function BurnRateCard({ summary }: Props) {
           </span>
         </div>
 
-        <div className={`rounded-lg p-3 border ${risco ? "bg-rose-50 border-rose-200" : atencao ? "bg-amber-50 border-amber-200" : "bg-emerald-50 border-emerald-200"}`}>
-          <span className="text-[9px] uppercase tracking-wide text-slate-500 font-semibold">Meses de Sobrevida</span>
+        <div className={`rounded-lg p-3 border ${semCusto ? "bg-slate-50 border-slate-200" : risco ? "bg-rose-50 border-rose-200" : atencao ? "bg-amber-50 border-amber-200" : "bg-emerald-50 border-emerald-200"}`}>
+          <span className="text-[9px] uppercase tracking-wide text-slate-500 font-semibold">Reserva (meses)</span>
           <div className="flex items-center gap-1.5 mt-1">
             <HeartPulse className={`h-4 w-4 ${risco ? "text-rose-600" : atencao ? "text-amber-600" : "text-emerald-700"}`} />
             <span className={`text-lg font-bold tabular-nums ${risco ? "text-rose-700" : atencao ? "text-amber-700" : "text-emerald-800"}`}>
-              {fmtNum(summary.mesesSobrevida, 1)}
+              {semCusto ? "—" : fmtNum(summary.mesesSobrevida, 1)}
             </span>
           </div>
         </div>
@@ -49,9 +50,11 @@ export default function BurnRateCard({ summary }: Props) {
             style={{ width: `${Math.min((summary.mesesSobrevida / 6) * 100, 100)}%` }}
           />
         </div>
-        <p className={`text-[9px] mt-1.5 font-medium ${risco ? "text-rose-600" : atencao ? "text-amber-600" : "text-emerald-700"}`}>
-          {risco
-            ? "Crítico: reserva abaixo de 2 meses de operação"
+        <p className={`text-[9px] mt-1.5 font-medium ${semCusto ? "text-slate-500" : risco ? "text-rose-600" : atencao ? "text-amber-600" : "text-emerald-700"}`}>
+          {semCusto
+            ? "Informe o custo fixo mensal para calcular a reserva"
+            : risco
+            ? "Baixa: reserva abaixo de 2 meses de custos fixos"
             : atencao
             ? "Atenção: reserva entre 2 e 4 meses"
             : "Saudável: reserva acima de 4 meses"}

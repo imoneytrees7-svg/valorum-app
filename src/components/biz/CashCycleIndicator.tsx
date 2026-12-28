@@ -36,7 +36,7 @@ export default function CashCycleIndicator({ kpis }: Props) {
         </div>
         <div className="flex-1">
           <div className="flex items-center gap-1 text-[9px] text-slate-500 mb-0.5">
-            <Package className="h-3 w-3" /> Giro de estoque
+            <Package className="h-3 w-3" /> Dias até o dinheiro investido voltar ao caixa
           </div>
           <div className="h-2 bg-white/60 rounded-full overflow-hidden">
             <div
@@ -52,7 +52,7 @@ export default function CashCycleIndicator({ kpis }: Props) {
           ? "Ágil: ciclo abaixo de 30 dias — capital volta rápido"
           : atencao
           ? "Moderado: ciclo entre 30 e 60 dias — monitore o giro"
-          : "Lento: ciclo acima de 60 dias — capital parado em estoque"}
+          : "Lento: ciclo acima de 60 dias — dinheiro parado por muito tempo"}
       </p>
     </div>
   );

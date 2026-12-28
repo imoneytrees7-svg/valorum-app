@@ -37,5 +37,29 @@ test('modo avançado: o que já foi recebido sai dos valores a receber', async (
   assert.equal(s.receber7, 0);
   assert.equal(s.receber15, 2800);
   assert.equal(s.receberTotal, 2800);
-  assert.equal(s.inadimplenciaValor, 0);
+});
+
+test('modo avançado: uma só margem (dos produtos) e reserva com o mesmo critério do modo simples', async () => {
+  const { computeBizSummary } = await import('../src/lib/bizCalc');
+  const { emptyBizKpis } = await import('../src/lib/bizTypes');
+  const kpis = { ...emptyBizKpis(), margemContribuicao: 42 };
+  const comProdutos = computeBizSummary({ ...base(), custosFixos: 4000, produtos: [{ id: 'a', nome: 'A', receitaBruta: 10000, custoDireto: 4000 }] }, kpis);
+  assert.equal(comProdutos.margemOrigem, 'produtos');
+  assert.equal(comProdutos.margemPct, 60);
+  assert.equal(comProdutos.reserva, 'atencao');
+  const semProdutos = computeBizSummary({ ...base(), produtos: [] }, kpis);
+  assert.equal(semProdutos.margemOrigem, 'informada');
+  assert.equal(semProdutos.margemPct, 42);
+  assert.equal(semProdutos.reserva, null);
+});
+
+test('simulador: sem mudança, a variação é zero; o resultado usa a margem em uso', async () => {
+  const { computeBizSummary, simulateScenario } = await import('../src/lib/bizCalc');
+  const { emptyBizKpis } = await import('../src/lib/bizTypes');
+  const kpis = { ...emptyBizKpis(), cac: 180, ltv: 900, verbaAnuncios: 1500, margemContribuicao: 42 };
+  const s = computeBizSummary({ ...base(), produtos: [] }, kpis);
+  const zero = simulateScenario(kpis, s, 0, 0);
+  assert.equal(zero.variacaoResultado, 0);
+  assert.ok(Math.abs(zero.resultadoAtual - (1500 / 180 * 900 * 0.42 - 1500)) < 1e-9);
+  assert.ok(simulateScenario(kpis, s, 0, 50).variacaoResultado < 0);
 });

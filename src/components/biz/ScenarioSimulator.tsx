@@ -17,7 +17,7 @@ export default function ScenarioSimulator({ kpis, summary }: Props) {
     [kpis, summary, aumentoVerba, aumentoCpa],
   );
 
-  const impactoPositivo = result.impactoCaixa60d > 0;
+  const impactoPositivo = result.variacaoResultado >= 0;
 
   return (
     <div className="bg-white rounded-lg border border-slate-700/20 p-4 shadow-xs">
@@ -52,7 +52,7 @@ export default function ScenarioSimulator({ kpis, summary }: Props) {
 
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="text-[10px] font-semibold text-slate-600">Aumento no CPA (Custo por Aquisição)</label>
+            <label className="text-[10px] font-semibold text-slate-600">Aumento no CAC (custo para conquistar um cliente)</label>
             <span className="text-[11px] font-bold tabular-nums text-slate-900">{aumentoCpa > 0 ? "+" : ""}{aumentoCpa}%</span>
           </div>
           <input
@@ -74,7 +74,7 @@ export default function ScenarioSimulator({ kpis, summary }: Props) {
 
       <div className={`mt-4 rounded-lg p-3.5 border-2 transition-all ${impactoPositivo ? "bg-emerald-50 border-emerald-300" : "bg-rose-50 border-rose-300"}`}>
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">Impacto Projetado no Caixa (60 dias)</span>
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">Mudança no resultado dos anúncios, comparado com hoje</span>
           {impactoPositivo ? (
             <TrendingUp className="h-4 w-4 text-emerald-600" />
           ) : (
@@ -82,9 +82,12 @@ export default function ScenarioSimulator({ kpis, summary }: Props) {
           )}
         </div>
         <span className={`text-2xl font-bold tabular-nums ${impactoPositivo ? "text-emerald-700" : "text-rose-600"}`}>
-          {impactoPositivo ? "+" : ""}{fmtBRL(result.impactoCaixa60d)}
+          {result.variacaoResultado > 0 ? "+" : ""}{fmtBRL(result.variacaoResultado)}
         </span>
 
+        <p className="text-[9px] text-slate-500 mt-1">
+          Hoje: {fmtBRL(result.resultadoAtual)} · Simulado: {fmtBRL(result.resultadoSimulado)}. Usa o LTV, então é o resultado ao longo da vida dos clientes, não dos próximos 60 dias.
+        </p>
         <div className="grid grid-cols-2 gap-2 mt-3">
           <div className="rounded bg-white/70 px-2 py-1.5">
             <span className="text-[8px] uppercase text-slate-500 font-semibold block">Novo CAC</span>
@@ -95,11 +98,11 @@ export default function ScenarioSimulator({ kpis, summary }: Props) {
             <span className="text-[11px] font-bold tabular-nums text-slate-800">{fmtNum(result.novoRoas, 1)}x</span>
           </div>
           <div className="rounded bg-white/70 px-2 py-1.5">
-            <span className="text-[8px] uppercase text-slate-500 font-semibold block">Vendas Projetadas</span>
+            <span className="text-[8px] uppercase text-slate-500 font-semibold block">Clientes Projetados</span>
             <span className="text-[11px] font-bold tabular-nums text-slate-800">{fmtNum(result.novasVendas, 0)}</span>
           </div>
           <div className="rounded bg-white/70 px-2 py-1.5">
-            <span className="text-[8px] uppercase text-slate-500 font-semibold block">Receita Projetada</span>
+            <span className="text-[8px] uppercase text-slate-500 font-semibold block">Receita ao Longo do Tempo</span>
             <span className="text-[11px] font-bold tabular-nums text-slate-800">{fmtBRL(result.projecaoReceita)}</span>
           </div>
         </div>

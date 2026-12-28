@@ -8,7 +8,6 @@ import BizModoToggle from "./biz/BizModoToggle";
 import BizSimpleCards from "./biz/BizSimpleCards";
 import BizSummaryCards from "./biz/BizSummaryCards";
 import CashFlowChart from "./biz/CashFlowChart";
-import InadimplenciaDonut from "./biz/InadimplenciaDonut";
 import BurnRateCard from "./biz/BurnRateCard";
 import CacLtvChart from "./biz/CacLtvChart";
 import RoasDreTable from "./biz/RoasDreTable";
@@ -99,9 +98,8 @@ export default function BizMonthView({
 
       {avancado && <div>
         <h2 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Módulo 1 · Controle (Sobrevivência)</h2>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <CashFlowChart summary={summary} />
-          <InadimplenciaDonut summary={summary} />
           <BurnRateCard summary={summary} />
         </div>
       </div>}
@@ -277,7 +275,7 @@ export default function BizMonthView({
           {([
             { key: "roas", label: "ROAS (x)", step: "0.1" },
             { key: "cicloCaixaDias", label: "Ciclo Caixa (dias)", step: "1" },
-            { key: "margemContribuicao", label: "Margem Contrib. (%)", step: "0.1" },
+            { key: "margemContribuicao", label: summary.margemOrigem === "produtos" ? `Margem (%) · em uso: ${summary.margemPct.toFixed(1).replace(".", ",")}% dos produtos` : "Margem Contrib. (%) · sem produtos", step: "0.1" },
           ] as const).map((f) => (
             <div key={f.key}>
               <label className="text-[9px] uppercase tracking-wide text-slate-500 font-semibold block mb-1">{f.label}</label>

@@ -18,7 +18,7 @@ export default function RoasDreTable({ kpis, summary }: Props) {
   return (
     <div className="bg-white rounded-lg border border-slate-700/20 p-4 shadow-xs">
       <h3 className="text-xs font-bold uppercase tracking-tight text-slate-900 mb-3">
-        ROAS Integrado ao DRE
+        Resultado dos Anúncios
       </h3>
       <MobileTable className="w-full text-[11px]">
         <thead>
@@ -41,7 +41,7 @@ export default function RoasDreTable({ kpis, summary }: Props) {
             <td className="py-1.5 text-right tabular-nums text-slate-800 font-medium">{fmtBRL(receitaAds)}</td>
           </tr>
           <tr>
-            <td className="py-1.5 text-slate-600">Margem de Contribuição</td>
+            <td className="py-1.5 text-slate-600">Margem {summary.margemOrigem === "produtos" ? "(dos produtos)" : "(informada)"}</td>
             <td className="py-1.5 text-right tabular-nums text-slate-800 font-medium">{fmtNum(margemReal, 1)}%</td>
           </tr>
           <tr>

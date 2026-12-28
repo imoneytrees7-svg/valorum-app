@@ -17,28 +17,24 @@ export default function BizDashboardAnual({ months }: Props) {
     return { ...m, summary: s };
   });
 
-  const totalSaldo = rows.reduce((a, r) => a + r.summary.saldoDisponivel, 0);
-  const totalReceber = rows.reduce((a, r) => a + r.summary.receberTotal, 0);
-  const totalPagar = rows.reduce((a, r) => a + r.summary.pagarTotal, 0);
+  // Saldo e contas em aberto são a posição de cada mês: não se somam entre meses. Só a margem (resultado) soma.
+  const preenchidos = rows.filter((r) => r.summary.saldoDisponivel !== 0 || r.summary.receberTotal + r.summary.receberRecebido > 0 || r.summary.pagarTotal > 0 || r.summary.totalReceitaBruta > 0);
+  const ultimo = preenchidos[preenchidos.length - 1];
   const totalMargem = rows.reduce((a, r) => a + r.summary.margemTotal, 0);
-  const mesesPreenchidos = rows.filter((r) => r.summary.saldoDisponivel > 0 || r.summary.receberTotal > 0).length;
-  const inadimplenciaMedia =
-    rows.filter((r) => r.summary.receberTotal > 0).length > 0
-      ? rows.reduce((a, r) => a + (r.summary.receberTotal > 0 ? r.summary.inadimplenciaPct : 0), 0) /
-        Math.max(rows.filter((r) => r.summary.receberTotal > 0).length, 1)
-      : 0;
+  const previsao = ultimo ? ultimo.summary.saldoDisponivel + ultimo.summary.receberTotal - ultimo.summary.pagarDevido : 0;
+  const reserva = ultimo?.summary.reserva ?? null;
 
-  const maxFluxo = Math.max(...rows.map((r) => r.summary.receberTotal + r.summary.pagarTotal), 1);
+  const maxFluxo = Math.max(...rows.map((r) => r.summary.receberTotal + r.summary.pagarDevido), 1);
 
   return (
     <div className="space-y-5">
       <Cabecalho titulo="Dashboard Empresarial Anual" subtitulo="Consolidação de todos os meses · todos os indicadores" />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-        <BizStatCard label="Saldo Consolidado" value={fmtBRL(totalSaldo)} icon={<Wallet className="h-4 w-4 text-slate-100" />} accent="bg-slate-800" />
-        <BizStatCard label="Total a Receber" value={fmtBRL(totalReceber)} icon={<TrendingUp className="h-4 w-4 text-emerald-100" />} accent="bg-emerald-700" />
-        <BizStatCard label="Total a Pagar" value={fmtBRL(totalPagar)} icon={<TrendingDown className="h-4 w-4 text-blue-100" />} accent="bg-blue-800" />
-        <BizStatCard label="Margem Total" value={fmtBRL(totalMargem)} icon={<Flame className="h-4 w-4 text-orange-100" />} accent="bg-orange-700" />
+        <BizStatCard label={ultimo ? `Saldo em ${ultimo.label}` : "Saldo"} value={fmtBRL(ultimo?.summary.saldoDisponivel ?? 0)} icon={<Wallet className="h-4 w-4 text-slate-100" />} accent="bg-slate-800" />
+        <BizStatCard label={ultimo ? `A receber em ${ultimo.label}` : "A receber"} value={fmtBRL(ultimo?.summary.receberTotal ?? 0)} icon={<TrendingUp className="h-4 w-4 text-emerald-100" />} accent="bg-emerald-700" />
+        <BizStatCard label={ultimo ? `A pagar em ${ultimo.label}` : "A pagar"} value={fmtBRL(ultimo?.summary.pagarDevido ?? 0)} icon={<TrendingDown className="h-4 w-4 text-blue-100" />} accent="bg-blue-800" />
+        <BizStatCard label="Margem do ano" value={fmtBRL(totalMargem)} icon={<Flame className="h-4 w-4 text-orange-100" />} accent="bg-orange-700" />
       </div>
 
       <div className="bg-white rounded-lg border border-slate-700/20 overflow-hidden shadow-xs">
@@ -54,24 +50,22 @@ export default function BizDashboardAnual({ months }: Props) {
                 <th className="text-right font-medium px-2 py-2">A Receber</th>
                 <th className="text-right font-medium px-2 py-2">A Pagar</th>
                 <th className="text-right font-medium px-2 py-2">Fluxo 30d</th>
-                <th className="text-right font-medium px-2 py-2">Inadimpl.</th>
                 <th className="text-right font-medium px-2 py-2">Margem</th>
-                <th className="text-left font-medium px-2 py-2 w-32">Barra</th>
+                <th className="text-left font-medium px-2 py-2 w-32" title="A receber + a pagar em aberto, comparado com o mês de maior movimento">Movimento</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => {
                 const fluxo30 = r.summary.fluxo30;
-                const volume = r.summary.receberTotal + r.summary.pagarTotal;
+                const volume = r.summary.receberTotal + r.summary.pagarDevido;
                 const pct = volume > 0 ? (volume / maxFluxo) * 100 : 0;
                 return (
                   <tr key={r.id} className="border-b border-slate-50 hover:bg-slate-50/60 transition-colors">
                     <td className="px-3 py-2 font-medium text-slate-700">{r.label}</td>
                     <td className="px-2 py-2 text-right tabular-nums text-slate-600">{fmtBRL(r.summary.saldoDisponivel)}</td>
                     <td className="px-2 py-2 text-right tabular-nums text-emerald-700 font-medium">{fmtBRL(r.summary.receberTotal)}</td>
-                    <td className="px-2 py-2 text-right tabular-nums text-blue-700 font-medium">{fmtBRL(r.summary.pagarTotal)}</td>
+                    <td className="px-2 py-2 text-right tabular-nums text-blue-700 font-medium">{fmtBRL(r.summary.pagarDevido)}</td>
                     <td className={`px-2 py-2 text-right tabular-nums font-medium ${fluxo30 >= 0 ? "text-slate-600" : "text-rose-600"}`}>{fmtBRL(fluxo30)}</td>
-                    <td className="px-2 py-2 text-right tabular-nums text-slate-600">{fmtNum(r.summary.inadimplenciaPct, 1)}%</td>
                     <td className="px-2 py-2 text-right tabular-nums text-emerald-700 font-medium">{fmtBRL(r.summary.margemTotal)}</td>
                     <td className="px-2 py-2">
                       <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -84,12 +78,8 @@ export default function BizDashboardAnual({ months }: Props) {
             </tbody>
             <tfoot>
               <tr className="bg-slate-50 border-t-2 border-slate-200 font-bold">
-                <td className="px-3 py-2 text-slate-800">Total Anual</td>
-                <td className="px-2 py-2 text-right tabular-nums text-slate-800">{fmtBRL(totalSaldo)}</td>
-                <td className="px-2 py-2 text-right tabular-nums text-emerald-700">{fmtBRL(totalReceber)}</td>
-                <td className="px-2 py-2 text-right tabular-nums text-blue-700">{fmtBRL(totalPagar)}</td>
-                <td className="px-2 py-2 text-right tabular-nums text-slate-800">{fmtBRL(totalReceber - totalPagar)}</td>
-                <td className="px-2 py-2 text-right tabular-nums text-slate-600">{fmtNum(inadimplenciaMedia, 1)}%</td>
+                <td className="px-3 py-2 text-slate-800">Margem do ano</td>
+                <td className="px-2 py-2 text-right text-[10px] font-normal text-slate-500" colSpan={4}>Saldo e contas em aberto são a posição de cada mês e não se somam</td>
                 <td className="px-2 py-2 text-right tabular-nums text-emerald-700">{fmtBRL(totalMargem)}</td>
                 <td className="px-2 py-2" />
               </tr>
@@ -102,27 +92,27 @@ export default function BizDashboardAnual({ months }: Props) {
         <div className="bg-white rounded-lg border border-slate-700/20 p-4 shadow-xs">
           <h3 className="text-xs font-bold uppercase tracking-tight text-slate-700 mb-2">Resumo Executivo Empresarial</h3>
           <ul className="text-[11px] text-slate-600 space-y-1.5">
-            <li>Meses preenchidos: <strong className="text-slate-800">{mesesPreenchidos}/12</strong></li>
-            <li>Saldo consolidado anual: <strong className="text-slate-800">{fmtBRL(totalSaldo)}</strong></li>
-            <li>Fluxo líquido anual (receber - pagar): <strong className={totalReceber - totalPagar >= 0 ? "text-emerald-700" : "text-rose-600"}>{fmtBRL(totalReceber - totalPagar)}</strong></li>
-            <li>Inadimplência média: <strong className={inadimplenciaMedia > 15 ? "text-rose-600" : "text-slate-800"}>{fmtNum(inadimplenciaMedia, 1)}%</strong></li>
-            <li>Margem total de contribuição: <strong className="text-emerald-700">{fmtBRL(totalMargem)}</strong></li>
+            <li>Meses preenchidos: <strong className="text-slate-800">{preenchidos.length}/{rows.length}</strong></li>
+            <li>Saldo no último mês preenchido{ultimo ? ` (${ultimo.label})` : ""}: <strong className="text-slate-800">{fmtBRL(ultimo?.summary.saldoDisponivel ?? 0)}</strong></li>
+            <li>Previsão de caixa (saldo + a receber − a pagar): <strong className={previsao >= 0 ? "text-emerald-700" : "text-rose-600"}>{fmtBRL(previsao)}</strong></li>
+            <li>Reserva para custos fixos: <strong className="text-slate-800">{reserva ? `${fmtNum(ultimo!.summary.mesesSobrevida, 1)} meses` : "—"}</strong></li>
+            <li>Margem de contribuição do ano: <strong className="text-emerald-700">{fmtBRL(totalMargem)}</strong></li>
           </ul>
         </div>
         <div className="bg-white rounded-lg border border-slate-700/20 p-4 shadow-xs">
           <h3 className="text-xs font-bold uppercase tracking-tight text-slate-700 mb-2">Sinalizadores Empresariais</h3>
           <ul className="text-[11px] text-slate-600 space-y-1.5">
             <li className="flex items-center gap-2">
-              <span className={`h-2 w-2 rounded-full ${totalReceber >= totalPagar ? "bg-emerald-500" : "bg-rose-500"}`} />
-              Fluxo de caixa anual {totalReceber >= totalPagar ? "positivo" : "negativo"}
+              <span className={`h-2 w-2 rounded-full ${previsao >= 0 ? "bg-emerald-500" : "bg-rose-500"}`} />
+              Previsão de caixa {previsao >= 0 ? "positiva" : "negativa"}
             </li>
             <li className="flex items-center gap-2">
-              <span className={`h-2 w-2 rounded-full ${inadimplenciaMedia <= 5 ? "bg-emerald-500" : inadimplenciaMedia <= 15 ? "bg-amber-500" : "bg-rose-500"}`} />
-              Inadimplência {inadimplenciaMedia <= 5 ? "controlada" : inadimplenciaMedia <= 15 ? "em atenção" : "crítica"}
+              <span className={`h-2 w-2 rounded-full ${reserva === "saudavel" ? "bg-emerald-500" : reserva === "atencao" ? "bg-amber-500" : reserva === "critica" ? "bg-rose-500" : "bg-slate-300"}`} />
+              {reserva === "saudavel" ? "Reserva confortável (4 meses ou mais)" : reserva === "atencao" ? "Reserva em atenção (2 a 4 meses)" : reserva === "critica" ? "Reserva baixa (menos de 2 meses)" : "Reserva: informe o custo fixo mensal"}
             </li>
             <li className="flex items-center gap-2">
               <span className={`h-2 w-2 rounded-full ${totalMargem > 0 ? "bg-emerald-500" : "bg-rose-500"}`} />
-              Margem de contribuição {totalMargem > 0 ? "positiva" : "negativa"}
+              Margem de contribuição {totalMargem > 0 ? "positiva" : "negativa ou não informada"}
             </li>
           </ul>
         </div>
