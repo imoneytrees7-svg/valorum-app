@@ -1,14 +1,15 @@
 // Análise do ano ("metáfora do balde"): motor de regras que roda no aparelho, só com os números registrados.
 // Quatro pilares: buracos (desperdícios e vazamentos), ralos (custo de vida), torneira principal (renda)
-// e torneiras automáticas (investimentos e renda passiva). Não envia dados a ninguém e não recomenda investimentos.
+// e torneiras automáticas (patrimônio e proventos registrados). Não envia dados a ninguém e não recomenda investimentos.
+// Parecer de conformidade (T-0053): o pilar 4 pessoal só descreve os registros, sem meta, sem nota vermelha e sem gargalo.
 import { fmtBRL } from "./calc";
-import { APORTE_TARGET_RATE, type LineItem, type MonthRecord } from "./types";
+import type { LineItem, MonthRecord } from "./types";
 import { portfolio, hasRecordedBalance, type PortfolioData } from "./portfolio";
 import type { BizMonthRecord } from "./bizTypes";
 import { faixaReserva } from "./bizCalc";
 import { monthIndex } from "./navigation";
 
-export type Status = "bom" | "atencao" | "ruim" | "sem-dados";
+export type Status = "bom" | "atencao" | "ruim" | "sem-dados" | "registro";
 export type PilarChave = "buracos" | "ralos" | "torneira" | "automaticas";
 
 export interface Indicador { rotulo: string; valor: string }
@@ -182,14 +183,13 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   const taxaAporte = renda > 0 && aportes > 0 ? aportes / renda : null;
   const mProv = metades(todos.map((m) => m.proventos));
   const temInvest = aportes > 0 || proventos > 0 || patrimonios.length > 0;
-  const meta = APORTE_TARGET_RATE;
   const pAuto: Pilar = {
-    chave: "automaticas", titulo: PILAR_TITULO.automaticas, pergunta: "Investimentos e renda passiva",
-    status: !temInvest ? "sem-dados" : taxaAporte !== null ? (taxaAporte >= meta ? "bom" : taxaAporte >= 0.1 ? "atencao" : "ruim") : varPat !== null && varPat > 0 ? "atencao" : "ruim",
-    resumo: !temInvest ? "Nenhum investimento, aporte ou provento registrado no Patrimônio." : taxaAporte !== null ? `Os aportes registrados somaram ${fmtBRL(aportes)}, ${pct(taxaAporte)} da renda (a meta do app é ${pct(meta)}).` : "Não há aportes registrados como movimentação; a análise usa o saldo do Patrimônio.",
+    chave: "automaticas", titulo: PILAR_TITULO.automaticas, pergunta: "Patrimônio e proventos registrados",
+    status: !temInvest ? "sem-dados" : "registro",
+    resumo: !temInvest ? "Nenhum investimento, aporte ou provento registrado no Patrimônio." : taxaAporte !== null ? `Os aportes registrados somaram ${fmtBRL(aportes)}, o equivalente a ${pct(taxaAporte)} da renda registrada.` : "Não há aportes registrados como movimentação; a análise usa o saldo do Patrimônio.",
     indicadores: [
       { rotulo: "Aportes registrados", valor: aportes > 0 ? `${fmtBRL(aportes)} em ${mesesComAporte} ${mesesComAporte === 1 ? "mês" : "meses"}` : "nenhum" },
-      { rotulo: `Taxa de aporte (meta do app: ${pct(meta)})`, valor: taxaAporte === null ? "—" : pct(taxaAporte) },
+      { rotulo: "Aportes sobre a renda registrada", valor: taxaAporte === null ? "—" : pct(taxaAporte) },
       { rotulo: "Patrimônio registrado (início → fim)", valor: varPat === null ? "—" : `${fmtBRL(patIni!)} → ${fmtBRL(patFim!)}` },
       { rotulo: "Proventos recebidos no ano", valor: proventos > 0 ? `${fmtBRL(proventos)}${mProv && mProv.primeira > 0 ? ` (${mProv.segunda >= mProv.primeira ? "crescendo" : "caindo"} entre as metades dos meses)` : ""}` : "nenhum registrado" },
     ],
@@ -203,7 +203,6 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   if (varFixo !== null && varFixo <= -0.05) acertos.push({ pilar: "ralos", texto: `O custo fixo caiu ${pct(-varFixo)}: de ${fmtBRL(fixoIni)} para ${fmtBRL(fixoFim)} por mês.`, impacto: (fixoIni - fixoFim) * 12 });
   if (varRenda !== null && varRenda >= 0.05) acertos.push({ pilar: "torneira", texto: `A renda cresceu ${pct(varRenda)} da primeira para a segunda metade dos meses.`, impacto: (mRenda!.segunda - mRenda!.primeira) * mRenda!.n });
   if (mesesComAporte > 0 && mesesComAporte >= cheios.length / 2) acertos.push({ pilar: "automaticas", texto: `Fez aportes em ${mesesComAporte} de ${cheios.length} meses, somando ${fmtBRL(aportes)}.`, impacto: aportes });
-  if (taxaAporte !== null && taxaAporte >= meta) acertos.push({ pilar: "automaticas", texto: `Guardou ${pct(taxaAporte)} da renda, acima da meta de ${pct(meta)}.`, impacto: aportes });
   if (mProv && mProv.primeira > 0 && mProv.segunda > mProv.primeira) acertos.push({ pilar: "automaticas", texto: `Os proventos recebidos cresceram entre a primeira e a segunda metade dos meses (total de ${fmtBRL(proventos)}).`, impacto: proventos });
   if (varPat !== null && varPat > 0) acertos.push({ pilar: "automaticas", texto: `O patrimônio registrado cresceu ${fmtBRL(varPat)}.`, impacto: varPat });
   if (buracos === 0) acertos.push({ pilar: "buracos", texto: "Nenhum juro, multa, tarifa ou gasto acima do previsto foi registrado.", impacto: 0 });
@@ -217,13 +216,10 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   if (peso !== null && peso > 0.5) gargalos.push({ pilar: "ralos", texto: `Custos fixos e parcelas levaram ${pct(peso)} da renda (referência: até 50%).`, impacto: (peso - 0.5) * renda });
   if (varRenda !== null && varRenda <= -0.1) gargalos.push({ pilar: "torneira", texto: `A renda caiu ${pct(-varRenda)} da primeira para a segunda metade dos meses.`, impacto: (mRenda!.primeira - mRenda!.segunda) * mRenda!.n });
   if (concentracao !== null && concentracao >= 0.8 && fontes.length) gargalos.push({ pilar: "torneira", texto: `Dependência de uma torneira: "${fontes[0].nome}" é ${pct(concentracao)} da renda.`, impacto: 0 });
-  if (temInvest && (taxaAporte ?? 0) < meta && renda > 0) gargalos.push({ pilar: "automaticas", texto: aportes > 0 ? `Os aportes ficaram em ${pct(taxaAporte!)} da renda; faltaram ${fmtBRL(meta * renda - aportes)} para a meta de ${pct(meta)}.` : `Nenhum aporte registrado como movimentação; a meta de ${pct(meta)} da renda seria ${fmtBRL(meta * renda)} no ano.`, impacto: meta * renda - aportes });
-  if (!temInvest && renda > 0) gargalos.push({ pilar: "automaticas", texto: "Nenhuma torneira automática instalada: não há investimentos registrados no Patrimônio.", impacto: meta * renda });
-  if (varPat !== null && varPat < 0) gargalos.push({ pilar: "automaticas", texto: `O patrimônio registrado caiu ${fmtBRL(-varPat)}.`, impacto: -varPat });
 
   // Plano de ação, um bloco por pilar.
   const plano: Record<PilarChave, string[]> = { buracos: [], ralos: [], torneira: [], automaticas: [] };
-  vazamentos.slice(0, 3).forEach((v) => plano.buracos.push(`Cortar ou renegociar "${v.nome}": ${fmtBRL(v.valor)} no ano.`));
+  vazamentos.slice(0, 3).forEach((v) => plano.buracos.push(`Rever "${v.nome}": ${fmtBRL(v.valor)} no ano.`));
   if (estouro > 0) plano.buracos.push(`Pôr um teto nos gastos variáveis: ${fmtBRL(estouro)} passaram do previsto no ano.`);
   if (assinaturas.length) plano.buracos.push(`Conferir se usa todas as assinaturas: ${assinaturas.map((a) => a.nome).join(", ")} somaram ${fmtBRL(totAss)}.`);
   if (!plano.buracos.length) plano.buracos.push("Manter o registro de cada gasto e marcar o previsto de cada item, para que um vazamento apareça logo no mês em que surgir.");
@@ -235,9 +231,7 @@ export function analisarAnoPessoal(meses: MonthRecord[], ano: number): Relatorio
   if (varRenda !== null && varRenda <= -0.1) plano.torneira.push("Investigar a queda de renda na segunda metade dos meses e repor a fonte que diminuiu.");
   if (cv !== null && cv > 0.3) plano.torneira.push("Com renda instável, guardar nos meses bons para cobrir os meses fracos.");
   if (!plano.torneira.length && renda > 0) plano.torneira.push(`Manter a renda média de ${fmtBRL(rendaMedia)} por mês e buscar crescer acima do custo de vida.`);
-  if (renda > 0) plano.automaticas.push(`Separar ${fmtBRL(meta * rendaMedia)} por mês (${pct(meta)} da renda média) logo que a renda entrar, antes dos gastos.`);
-  if (proventos > 0) plano.automaticas.push(`Reinvestir os proventos que entrarem (${fmtBRL(proventos)} no ano que passou).`);
-  if (!temInvest) plano.automaticas.push("Registrar no Patrimônio o que já está guardado, para acompanhar o crescimento mês a mês.");
+  plano.automaticas.push(temInvest ? "Continuar registrando aportes, retiradas e proventos no Patrimônio, para acompanhar a evolução mês a mês." : "Registrar no Patrimônio o que já está guardado, para acompanhar a evolução mês a mês.");
 
   return {
     ...base,
@@ -367,11 +361,11 @@ export function analisarAnoEmpresarial(meses: BizMonthRecord[], ano: number): Re
   if (concentracao !== null && concentracao >= 0.7) gargalos.push({ pilar: "torneira", texto: `Dependência de uma torneira: "${fontes[0].nome}" é ${pct(concentracao)} da receita.`, impacto: 0 });
 
   const plano: Record<PilarChave, string[]> = { buracos: [], ralos: [], torneira: [], automaticas: [] };
-  vazamentos.slice(0, 3).forEach((v) => plano.buracos.push(`Eliminar "${v.nome}": ${fmtBRL(v.valor)} no ano (pagar em dia ou renegociar).`));
+  vazamentos.slice(0, 3).forEach((v) => plano.buracos.push(`Rever "${v.nome}": ${fmtBRL(v.valor)} no ano.`));
   prejuizo.slice(0, 3).forEach((p) => plano.buracos.push(`Rever preço ou custo de "${p.nome}", vendido abaixo do custo.`));
-  if (fim.receberAberto > 0) plano.buracos.push(`Cobrar o que está em aberto: ${fmtBRL(fim.receberAberto)} a receber no último mês.`);
+  if (fim.receberAberto > 0) plano.buracos.push(`Acompanhar o que está em aberto: ${fmtBRL(fim.receberAberto)} a receber no último mês.`);
   if (!plano.buracos.length) plano.buracos.push("Manter as contas em dia e conferir a margem de cada produto todo mês.");
-  if (maioresContas[0]) plano.ralos.push(`Renegociar "${maioresContas[0].nome}", a maior conta do ano (${fmtBRL(maioresContas[0].valor)}).`);
+  if (maioresContas[0]) plano.ralos.push(`Rever "${maioresContas[0].nome}", a maior conta do ano (${fmtBRL(maioresContas[0].valor)}).`);
   if (varFixo !== null && varFixo >= 0.05) plano.ralos.push(`Trazer o custo fixo de volta para perto de ${fmtBRL(fixoIni)} por mês.`);
   if (peso !== null && peso > 0.4) plano.ralos.push(`Baixar o custo fixo para até 40% da receita (hoje ${pct(peso)}).`);
   if (!plano.ralos.length) plano.ralos.push("Os custos estão controlados: só aumentar o custo fixo quando a receita sustentar.");
@@ -398,7 +392,9 @@ function notasPadrao(cheios: number, total: number, ambiente: "pessoal" | "empre
   return [
     `Análise feita no seu aparelho com os números registrados em ${cheios} de ${total} meses; nada é enviado para fora.`,
     ambiente === "pessoal" ? "Juros, multas, tarifas e assinaturas são encontrados pelo nome que você deu a cada item." : "Juros, multas e tarifas são encontrados pelo nome que você deu a cada conta a pagar.",
-    "É um diagnóstico dos seus registros, não uma recomendação de investimento.",
+    "As referências (como 50% e 40%) são gerais e fixas no app, não foram ajustadas à sua situação.",
+    "Os valores em R$ mostram quanto está envolvido em cada ponto; não são economia garantida e podem se sobrepor.",
+    "É um diagnóstico dos seus registros, não é consultoria financeira, contábil ou de investimentos.",
   ];
 }
 

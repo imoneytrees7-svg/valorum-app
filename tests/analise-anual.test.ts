@@ -54,21 +54,23 @@ test('pessoal: renda de uma fonte só e sem investimentos', () => {
   const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)], saidasFixos: [item('Aluguel', 1000)] })], 2027);
   assert.equal(r.pilares.find((p) => p.chave === 'automaticas')!.status, 'sem-dados');
   assert.ok(r.gargalos.some((g) => /Dependência de uma torneira/.test(g.texto)));
-  assert.ok(r.gargalos.some((g) => /Nenhuma torneira automática/.test(g.texto)));
+  assert.ok(!r.gargalos.some((g) => g.pilar === 'automaticas'));
 });
 
 test('pessoal: aportes registrados contam para a taxa de aporte', () => {
   const movs = [{ id: 'd', date: '2027-01-05', kind: 'deposit', amount: 2000, fees: 10 }];
   const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)], ...({ investmentMovements: movs } as object) })], 2027);
   const auto = r.pilares.find((p) => p.chave === 'automaticas')!;
-  assert.equal(auto.status, 'bom');
+  assert.equal(auto.status, 'registro');
+  assert.ok(!r.gargalos.some((g) => g.pilar === 'automaticas'));
   assert.ok(r.gargalos.some((g) => /taxas nas movimentações/.test(g.texto) && g.impacto === 10));
 });
 
-test('pessoal: o texto não recomenda investimentos específicos', () => {
-  const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)] })], 2027);
+test('pessoal: o texto não recomenda investimentos nem usa meta de aporte', () => {
+  const movs = [{ id: 'p', date: '2027-01-05', kind: 'income', amount: 90, fees: 0 }, { id: 'd', date: '2027-01-05', kind: 'deposit', amount: 300, fees: 0 }];
+  const r = analisarAnoPessoal([mes(0, { entradas: [item('Salário', 5000)], ...({ investmentMovements: movs } as object) })], 2027);
   const tudo = JSON.stringify(r).toLowerCase();
-  for (const termo of ['tesouro', 'cdb', 'ações', 'fii', 'renda fixa', 'compre', 'invista em']) assert.ok(!tudo.includes(termo), termo);
+  for (const termo of ['tesouro', 'cdb', 'ações', 'fii', 'renda fixa', 'compre', 'invista em', 'reinvest', 'renda passiva', 'meta do app', 'auditor', '35%']) assert.ok(!tudo.includes(termo), termo);
 });
 
 function biz(i: number, d: Partial<ReturnType<typeof emptyBizMonthData>>): BizMonthRecord {

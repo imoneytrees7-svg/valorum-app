@@ -9,6 +9,7 @@ const STATUS: Record<Status, { rotulo: string; chip: string }> = {
   atencao: { rotulo: "Atenção", chip: "bg-amber-50 text-amber-700 border-amber-200" },
   ruim: { rotulo: "Gargalo", chip: "bg-rose-50 text-rose-700 border-rose-200" },
   "sem-dados": { rotulo: "Sem dados", chip: "bg-slate-50 text-slate-600 border-slate-200" },
+  registro: { rotulo: "Registros", chip: "bg-slate-50 text-slate-600 border-slate-200" },
 };
 
 const NIVEL = {
@@ -121,7 +122,7 @@ function Lista({ titulo, icone, itens, vazio, mostrarImpacto }: { titulo: string
           {itens.map((a) => (
             <li key={a.texto}>
               {a.texto}
-              {mostrarImpacto && a.impacto > 0 && <span className="block text-[10px] font-semibold text-rose-700">Impacto estimado: {fmtBRL(a.impacto)}</span>}
+              {mostrarImpacto && a.impacto > 0 && <span className="block text-[10px] font-semibold text-slate-600">Valor envolvido: {fmtBRL(a.impacto)}</span>}
             </li>
           ))}
         </ol>
